@@ -711,6 +711,14 @@ QaplaHelpers::StableMap<std::string, ParameterDefinition> getOpeningsKeys() {
         { "policy", { .description = "Opening switch policy: default, encounter, round", 
                     .isRequired = false, 
                     .defaultValue = "default", 
+                    .type = ValueType::String } },
+        { "variant", { .description = "Chess variant of the games: standard, chess960", 
+                    .longDescription = "chess960 plays every game as Chess960 (Fischer Random): engines get "
+                    "UCI_Chess960, castles are sent as the king taking its own rook, the PGN carries "
+                    "Variant \"chess960\". A start position whose castling rights name other start squares "
+                    "than e/a/h (Shredder-FEN or X-FEN) is played as Chess960 under standard as well.",
+                    .isRequired = false, 
+                    .defaultValue = "standard", 
                     .type = ValueType::String } }
     };
 }

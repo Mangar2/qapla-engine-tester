@@ -63,9 +63,9 @@ PerftResult Perft::run(const GameState& startState, uint32_t depth, uint32_t con
         GameState localState = rootState;
         for (size_t index = nextIndex.fetch_add(1); index < rootMoves.size(); index = nextIndex.fetch_add(1)) {
             const auto& move = rootMoves[index];
-            localState.doMove(move);
             auto& entry = result.divide[index];
-            entry.move = move.getLAN();
+            entry.move = rootState.moveToLan(move);
+            localState.doMove(move);
             entry.nodes = countNodes(localState, depth - 1);
             if (divide && showFen) {
                 entry.fenAfter = localState.getFen();

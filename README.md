@@ -619,6 +619,29 @@ The format is found by the file itself: the parser that belongs to the extension
 --openings file="book8ply.bok" order=random policy=encounter
 ```
 
+### Chess960
+
+`variant=chess960` plays every game as Chess960 (Fischer Random). The start positions come from the
+opening file as usual, typically an `.epd` with one start position per line; the castling rights
+may be written as Shredder-FEN (`HFhf`, the files of the rooks) or as X-FEN (`KQkq`, the outermost
+rook, a file letter for a rook further in).
+
+- Every UCI engine that offers `UCI_Chess960` gets `setoption name UCI_Chess960 value true` before
+  the game. An engine without the option is reported in the log; it will not understand the castles.
+- Castles are sent to the engines and read from them as the king taking its own rook (`e1h1`, the
+  UCI_Chess960 notation). Inside the tester and in the PGN they are `O-O` and `O-O-O`.
+- The PGN of a game carries `[Variant "chess960"]` beside `[FEN]` and `[SetUp "1"]`; the FEN is
+  written as X-FEN. A PGN read as openings with this tag (also `Fischer Random`, `fischerandom`,
+  `frc`) is Chess960 as well.
+- A start position whose castling rights name other start squares than e/a/h is always played as
+  Chess960, even with `variant=standard`. A position with the king on e and the rooks on a and h
+  castles exactly as in standard chess; it is a Chess960 game only with `variant=chess960`.
+- Engines with the WinBoard protocol do not play Chess960 in this tester.
+
+```bash
+--openings file="chess960.epd" order=random variant=chess960
+```
+
 ---
 
 ## 🏆 Tournament Mode
@@ -853,7 +876,7 @@ The fastchess SPRT implementation provides optimized Maximum Likelihood Estimati
 
 ## Limitations
 
-— Does not support Chess960
+— Chess960 only with UCI engines; no other chess variants
 
 
 ---

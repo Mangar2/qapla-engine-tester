@@ -87,8 +87,27 @@ void UciAdapter::startProtocol() {
 	writeCommand("uci");
 }
 
-void UciAdapter::newGame([[maybe_unused]] const GameRecord& gameRecord, [[maybe_unused]] bool engineIsWhite) {
+void UciAdapter::newGame(const GameRecord& gameRecord, [[maybe_unused]] bool engineIsWhite) {
+    setChess960(gameRecord.isChess960());
     writeCommand("ucinewgame");
+}
+
+void UciAdapter::setChess960(bool chess960) {
+    // UCI_Chess960 is false until set, so it is only sent for a Chess960 game and when it changes back
+    if (chess960 == chess960Sent_.value_or(false)) {
+        return;
+    }
+    const auto option = getSupportedOption("UCI_Chess960");
+    if (!option) {
+        if (chess960 && !chess960Warned_) {
+            chess960Warned_ = true;
+            Logger::reportLogger().log(std::format("Engine {} does not offer UCI_Chess960 but plays a Chess960 game",
+                identifier_), TraceLevel::error);
+        }
+        return;
+    }
+    writeCommand("setoption name " + option->name + " value " + (chess960 ? "true" : "false"));
+    chess960Sent_ = chess960;
 }
 
 void UciAdapter::moveNow() {
@@ -133,6 +152,9 @@ uint64_t UciAdapter::computeMove(const GameStruct& game, const GoLimits& limits,
     std::ostringstream oss;
     oss << "go" << computeGoOptions(limits);
 
+    if (limits.stopImmediately) {
+        return writeCommands({ oss.str(), "stop" });
+    }
     return writeCommand(oss.str());
 }
 

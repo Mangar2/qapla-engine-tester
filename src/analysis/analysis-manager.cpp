@@ -39,6 +39,7 @@ namespace {
  */
 bool fillPlayedMoveFields(GameRecord& game) {
     GameState state;
+    state.setChess960(game.isChess960());
     if (!state.setFen(game.getStartPos(), game.getStartFen())) {
         return false;
     }
@@ -48,7 +49,7 @@ bool fillPlayedMoveFields(GameRecord& game) {
             return false;
         }
         move.move = parsed;
-        move.original = parsed.getLAN();
+        move.original = state.moveToLan(parsed);
         state.doMove(parsed);
     }
     return true;

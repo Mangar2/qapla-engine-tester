@@ -24,6 +24,7 @@
 #include "types.h"
 #include <string>
 #include <array>
+#include <optional>
 
 #include "movegenerator.h"
 
@@ -148,50 +149,100 @@ namespace QaplaInterface {
 		}
 
 		/**
-		 * Scans the castling rights section 'K', 'Q' for white rights and 'k', 'q' for black rights
-		 * Or '-' for no castling rights
+		 * Scans the castling rights section, in any order: 'K', 'Q' for white rights and 'k', 'q' for black rights
+		 * (for Chess960 X-FEN: the outermost rook on that side of the king), the file of the rook 'A'-'H' for white
+		 * and 'a'-'h' for black (Chess960 Shredder-FEN, or the inner rook of X-FEN), or '-' for no castling rights.
+		 * A missing field gives every right. The start squares of king and rooks follow from the pieces on the board;
+		 * a right without its rook, or with the king off its back rank, is dropped.
 		 */
 		void scanCastlingRights(const std::string& fen, std::string::const_iterator& fenIterator, QaplaMoveGenerator::MoveGenerator& chessBoard) {
-			bool castlingRightsFound = false;
-
-			// Default: every castle right activated
+			std::string rights;
 			if (fenIterator == fen.end()) {
-				chessBoard.setCastlingRight(QaplaBasics::WHITE, true, true);
-				chessBoard.setCastlingRight(QaplaBasics::WHITE, false, true);
-				chessBoard.setCastlingRight(QaplaBasics::BLACK, true, true);
-				chessBoard.setCastlingRight(QaplaBasics::BLACK, false, true);
+				rights = "KQkq";
+			}
+			else if (*fenIterator == '-') {
+				++fenIterator;
 			}
 			else {
-				if (*fenIterator == 'K') {
-					chessBoard.setCastlingRight(QaplaBasics::WHITE, true, true);
-					castlingRightsFound = true;
-					++fenIterator;
-				}
-				if (*fenIterator == 'Q') {
-					chessBoard.setCastlingRight(QaplaBasics::WHITE, false, true);
-					castlingRightsFound = true;
-					++fenIterator;
-				}
-				if (*fenIterator == 'k') {
-					chessBoard.setCastlingRight(QaplaBasics::BLACK, true, true);
-					castlingRightsFound = true;
-					++fenIterator;
-				}
-				if (*fenIterator == 'q') {
-					chessBoard.setCastlingRight(QaplaBasics::BLACK, false, true);
-					castlingRightsFound = true;
-					++fenIterator;
-				}
-				if (*fenIterator == '-') {
-					if (castlingRightsFound) {
+				for (; fenIterator != fen.end() && *fenIterator != ' '; ++fenIterator) {
+					const char rightChar = *fenIterator;
+					const bool known = rightChar == 'K' || rightChar == 'Q' || rightChar == 'k' || rightChar == 'q' ||
+						(rightChar >= 'A' && rightChar <= 'H') || (rightChar >= 'a' && rightChar <= 'h');
+					if (!known) {
 						error = true;
+						return;
 					}
-					++fenIterator;
+					rights += rightChar;
 				}
-				else if (!castlingRightsFound) {
+				if (rights.empty()) {
 					error = true;
+					return;
 				}
 			}
+			setUpCastling<QaplaBasics::WHITE>(rights, chessBoard);
+			setUpCastling<QaplaBasics::BLACK>(rights, chessBoard);
+		}
+
+		/**
+		 * Sets the castling rights of one color and, when they differ from standard chess, the start squares of king
+		 * and rooks (Chess960)
+		 */
+		template <QaplaBasics::Piece COLOR>
+		static void setUpCastling(const std::string& rights, QaplaMoveGenerator::MoveGenerator& chessBoard) {
+			using namespace QaplaBasics;
+			const Rank backRank = COLOR == WHITE ? Rank::R1 : Rank::R8;
+			const Piece rook = Piece(ROOK + COLOR);
+			const Square kingSquare = chessBoard.getKingSquare<COLOR>();
+			if (chessBoard[kingSquare] != Piece(KING + COLOR) || getRank(kingSquare) != backRank) {
+				return;
+			}
+			const File kingFile = getFile(kingSquare);
+			std::optional<File> kingRookFile;
+			std::optional<File> queenRookFile;
+			const char kingSideChar = COLOR == WHITE ? 'K' : 'k';
+			const char queenSideChar = COLOR == WHITE ? 'Q' : 'q';
+			const char firstFileChar = COLOR == WHITE ? 'A' : 'a';
+
+			for (const char rightChar : rights) {
+				if (rightChar == kingSideChar) {
+					for (File file = File::H; file > kingFile; --file) {
+						if (chessBoard[computeSquare(file, backRank)] == rook) {
+							kingRookFile = file;
+							break;
+						}
+					}
+				}
+				else if (rightChar == queenSideChar) {
+					for (File file = File::A; file < kingFile; ++file) {
+						if (chessBoard[computeSquare(file, backRank)] == rook) {
+							queenRookFile = file;
+							break;
+						}
+					}
+				}
+				else if (rightChar >= firstFileChar && rightChar < firstFileChar + 8) {
+					const auto file = File(rightChar - firstFileChar);
+					if (chessBoard[computeSquare(file, backRank)] != rook || file == kingFile) {
+						continue;
+					}
+					if (file > kingFile) {
+						kingRookFile = file;
+					}
+					else {
+						queenRookFile = file;
+					}
+				}
+			}
+			if (!kingRookFile && !queenRookFile) {
+				return;
+			}
+			const Square kingRookStart = computeSquare(kingRookFile.value_or(File::H), backRank);
+			const Square queenRookStart = computeSquare(queenRookFile.value_or(File::A), backRank);
+			if (kingFile != File::E || getFile(kingRookStart) != File::H || getFile(queenRookStart) != File::A) {
+				chessBoard.setCastlingStartSquares(COLOR, kingSquare, kingRookStart, queenRookStart);
+			}
+			chessBoard.setCastlingRight(COLOR, true, kingRookFile.has_value());
+			chessBoard.setCastlingRight(COLOR, false, queenRookFile.has_value());
 		}
 
 		/**

@@ -116,7 +116,11 @@ uint32_t PairTournament::newOpeningIndex(size_t gameInEncounter) {
 void PairTournament::updateOpening(uint32_t openingIndex) {
     GameState gameState;
     openingIndex_ = openingIndex;
-    curRecord_ = gameState.setFromGameRecordAndCopy(startPositions_->game(openingIndex), config_.openings.plies);
+    GameRecord opening = startPositions_->game(openingIndex);
+    if (config_.openings.chess960) {
+        opening.setChess960(true);
+    }
+    curRecord_ = gameState.setFromGameRecordAndCopy(opening, config_.openings.plies);
 }
 
 std::optional<GameTask> PairTournament::nextTask() {

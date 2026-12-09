@@ -58,6 +58,13 @@ Openings OpeningConfig::fromManager(
         .policy = opening->get<std::string>("policy")
     };
 
+    const auto variant = opening->get<std::string>("variant");
+    if (variant != "standard" && variant != "chess960") {
+        throw AppError::makeInvalidParameters("Unsupported openings variant: " + variant +
+            " (standard or chess960)");
+    }
+    openings.chess960 = variant == "chess960";
+
     if (openings.start < 1) {
         throw AppError::makeInvalidParameters("Openings: Start index must be at least 1, but got " +
             std::to_string(openings.start));

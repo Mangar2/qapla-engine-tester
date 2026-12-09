@@ -203,6 +203,8 @@ void GameContext::setPosition(bool useStartPosition, const std::string &fen,
         GameState gameState;
         gameState.setFen(useStartPosition, fen);
         gameRecord_.setStartPosition(useStartPosition, fen, gameState.isWhiteToMove(), gameState.getStartHalfmoves());
+        // A position given as FEN is Chess960 when its castling start squares say so
+        gameRecord_.setChess960(gameState.isChess960());
         updateEngineNames();
 
         if (playedMoves)

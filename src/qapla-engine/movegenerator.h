@@ -91,6 +91,15 @@ namespace QaplaMoveGenerator {
 		void initCastlingMasksForMoveGeneration();
 
 		/**
+		 * Sets the start squares of king and rooks of one color (Chess960) and rebuilds the castling masks
+		 */
+		void setCastlingStartSquares(QaplaBasics::Piece color, QaplaBasics::Square kingStart,
+			QaplaBasics::Square kingRookStart, QaplaBasics::Square queenRookStart) {
+			Board::setCastlingStartSquares(color, kingStart, kingRookStart, queenRookStart);
+			initCastlingMasksForMoveGeneration();
+		}
+
+		/**
 		 * Applies a move and updates internal attack masks.
 		 * Null moves are handled separately and do not change attack masks.
 		 */
@@ -324,6 +333,20 @@ namespace QaplaMoveGenerator {
 		void computeCastlingMasksForMoveGeneration();
 
 		/**
+		 * True, if a slider of the opponent attacks the king's target once king and rook stand on their targets
+		 */
+		template <QaplaBasics::Piece COLOR>
+		[[nodiscard]] bool isKingTargetAttackedAfterCastle(QaplaBasics::Square kingTarget,
+			QaplaBasics::Square rookStart, QaplaBasics::Square rookTarget) const;
+
+		/**
+		 * True, if a castle gives check, computed from the occupancy after it (Chess960, where the vacated start
+		 * squares of king and rook can open a line)
+		 */
+		template <QaplaBasics::Piece COLOR>
+		[[nodiscard]] bool isChess960CastleGivingCheck(QaplaBasics::Move move) const;
+
+		/**
 		 * Computes the set of squares from which each piece type could check the given king.
 		 *
 		 * This includes:
@@ -368,6 +391,13 @@ namespace QaplaMoveGenerator {
 		 */
 		std::array<QaplaBasics::bitBoard_t, 2> castlePieceMaskKingSide;
 		std::array<QaplaBasics::bitBoard_t, 2> castlePieceMaskQueenSide;
+
+		/**
+		 * True, if the rook start square may shield the king's target from a slider on the back rank (Chess960 only):
+		 * then a castle tests the target again with the occupancy after the castle.
+		 */
+		std::array<bool, 2> castleRookMayShieldKingSide{};
+		std::array<bool, 2> castleRookMayShieldQueenSide{};
 	};
 
 }

@@ -41,6 +41,8 @@ void Board::clear() {
 	_kingStartSquare = { E1, E8 };
 	_queenRookStartSquare = { A1, A8 };
 	_kingRookStartSquare = { H1, H8 };
+	_isChess960Castling = false;
+	initClearCastleMask();
 	_startHalfmoves = 0;
 	_boardState.initialize();
 	_board.fill(NO_PIECE);
@@ -56,6 +58,21 @@ void Board::initClearCastleMask() {
 		static_cast<uint16_t>(~(BoardState::WHITE_QUEEN_SIDE_CASTLE_BIT + BoardState::WHITE_KING_SIDE_CASTLE_BIT));
 	_clearCastleFlagMask[_kingStartSquare[BLACK]] =
 		static_cast<uint16_t>(~(BoardState::BLACK_QUEEN_SIDE_CASTLE_BIT + BoardState::BLACK_KING_SIDE_CASTLE_BIT));
+}
+
+void Board::setCastlingStartSquares(Piece color, Square kingStart, Square kingRookStart, Square queenRookStart) {
+	_kingStartSquare[color] = kingStart;
+	_kingRookStartSquare[color] = kingRookStart;
+	_queenRookStartSquare[color] = queenRookStart;
+	_isChess960Castling =
+		_kingStartSquare[WHITE] != E1 || _kingRookStartSquare[WHITE] != H1 || _queenRookStartSquare[WHITE] != A1 ||
+		_kingStartSquare[BLACK] != E8 || _kingRookStartSquare[BLACK] != H8 || _queenRookStartSquare[BLACK] != A8;
+	initClearCastleMask();
+}
+
+Square Board::getCastleRookStartSquare(Move castle) const {
+	const Piece color = getPieceColor(castle.getMovingPiece());
+	return castle.getAction() == Move::CASTLES_KING_SIDE ? _kingRookStartSquare[color] : _queenRookStartSquare[color];
 }
 
 void Board::setToSymetricBoard(const Board& board) {
@@ -123,34 +140,63 @@ void Board::doMoveSpecialities(Move move) {
 	case Move::BLACK_EP:
 		removePiece(destination + NORTH);
 		break;
-	case Move::WHITE_CASTLES_KING_SIDE:
-		if (_kingRookStartSquare[WHITE] != F1) {
-			movePiece(_kingRookStartSquare[WHITE], F1);
-		}
-		break;
-	case Move::WHITE_CASTLES_QUEEN_SIDE:
-		if (_queenRookStartSquare[WHITE] != D1) {
-			movePiece(_queenRookStartSquare[WHITE], D1);
-		}
-		break;
-	case Move::BLACK_CASTLES_KING_SIDE:
-		if (_kingRookStartSquare[BLACK] != F8) {
-			movePiece(_kingRookStartSquare[BLACK], F8);
-		}
-		break;
-	case Move::BLACK_CASTLES_QUEEN_SIDE:
-		if (_queenRookStartSquare[BLACK] != D8) {
-			movePiece(_queenRookStartSquare[BLACK], D8);
-		}
-		break;
 	default:
 		// Nothing to do
 		break;
 	}
 }
 
+namespace {
+	Square castleRookTarget(Move castle, Piece color) {
+		const bool isKingSide = castle.getAction() == Move::CASTLES_KING_SIDE;
+		if (color == WHITE) {
+			return isKingSide ? F1 : D1;
+		}
+		return isKingSide ? F8 : D8;
+	}
+}
+
+void Board::doCastleMove(Move move) {
+	const Square kingStart = move.getDeparture();
+	const Square kingTarget = move.getDestination();
+	const Piece king = move.getMovingPiece();
+	const Piece color = getPieceColor(king);
+	const Square rookStart = getCastleRookStartSquare(move);
+	const Square rookTarget = castleRookTarget(move, color);
+	const Piece rook = _board[rookStart];
+	assert(_board[kingStart] == king && rook == Piece(ROOK + color));
+
+	updateStateOnCastle(kingStart);
+	removePiece(kingStart);
+	removePiece(rookStart);
+	addPiece(kingTarget, king);
+	addPiece(rookTarget, rook);
+	kingSquares[color] = kingTarget;
+}
+
+void Board::undoCastleMove(Move move) {
+	const Square kingStart = move.getDeparture();
+	const Square kingTarget = move.getDestination();
+	const Piece king = move.getMovingPiece();
+	const Piece color = getPieceColor(king);
+	const Square rookStart = getCastleRookStartSquare(move);
+	const Square rookTarget = castleRookTarget(move, color);
+	const Piece rook = _board[rookTarget];
+	assert(_board[kingTarget] == king && rook == Piece(ROOK + color));
+
+	removePiece(kingTarget);
+	removePiece(rookTarget);
+	addPiece(kingStart, king);
+	addPiece(rookStart, rook);
+	kingSquares[color] = kingStart;
+}
+
 void Board::doMove(Move move) {
 	assert(assertMove(move));
+	if (move.isCastleMove()) {
+		doCastleMove(move);
+		return;
+	}
 
 	Square departure = move.getDeparture();
 	Square destination = move.getDestination();
@@ -166,7 +212,7 @@ void Board::doMove(Move move) {
 		doMoveSpecialities(move);
 	}
 
-	assert(_board[departure] == NO_PIECE || move.isCastleMove());
+	assert(_board[departure] == NO_PIECE);
 	assert(_board[destination] != NO_PIECE);
 
 }
@@ -195,6 +241,14 @@ void Board::updateStateOnDoMove(Square departure, Square destination) {
 	}
 }
 
+void Board::updateStateOnCastle(Square kingStart) {
+	_whiteToMove = !_whiteToMove;
+	_boardState.clearEP();
+	// The king leaving its start square clears both castling rights of its side
+	_boardState.disableCastlingRightsByMask(_clearCastleFlagMask[kingStart]);
+	_boardState.halfmovesWithoutPawnMoveOrCapture++;
+}
+
 void Board::undoMoveSpecialities(Move move) {
 	Square destination = move.getDestination();
 
@@ -214,44 +268,6 @@ void Board::undoMoveSpecialities(Move move) {
 	case Move::BLACK_EP:
 		addPiece(destination + NORTH, WHITE_PAWN);
 		break;
-	case Move::WHITE_CASTLES_KING_SIDE:
-		assert(_board[G1] == WHITE_KING);
-		removePiece(G1);
-		if (_kingRookStartSquare[WHITE] != F1) {
-			movePiece(F1, _kingRookStartSquare[WHITE]);
-		}
-		addPiece(_kingStartSquare[WHITE], WHITE_KING);
-		kingSquares[WHITE] = _kingStartSquare[WHITE];
-		break;
-	case Move::BLACK_CASTLES_KING_SIDE:
-		assert(_board[G8] == BLACK_KING);
-		removePiece(G8);
-		if (_kingRookStartSquare[BLACK] != F8) {
-			movePiece(F8, _kingRookStartSquare[BLACK]);
-		}
-		addPiece(_kingStartSquare[BLACK], BLACK_KING);
-		kingSquares[BLACK] = _kingStartSquare[BLACK];
-		break;
-
-	case Move::WHITE_CASTLES_QUEEN_SIDE:
-		assert(_board[C1] == WHITE_KING);
-		removePiece(C1);
-		if (_queenRookStartSquare[WHITE] != D1) {
-			movePiece(D1, _queenRookStartSquare[WHITE]);
-		}
-		addPiece(_kingStartSquare[WHITE], WHITE_KING);
-		kingSquares[WHITE] = _kingStartSquare[WHITE];
-		break;
-
-	case Move::BLACK_CASTLES_QUEEN_SIDE:
-		assert(_board[C8] == BLACK_KING);
-		removePiece(C8);
-		if (_queenRookStartSquare[BLACK] != D8) {
-			movePiece(D8, _queenRookStartSquare[BLACK]);
-		}
-		addPiece(_kingStartSquare[BLACK], BLACK_KING);
-		kingSquares[BLACK] = _kingStartSquare[BLACK];
-		break;
 	default:
 		// Nothing to do
 		break;
@@ -264,12 +280,13 @@ void Board::undoMove(Move move, BoardState recentBoardState) {
 	Square departure = move.getDeparture();
 	Square destination = move.getDestination();
 	Piece capture = move.getCapture();
-	if (move.getAction() != 0) {
-		undoMoveSpecialities(move);
-	} 
-
-	if (!move.isCastleMove())
-	{
+	if (move.isCastleMove()) {
+		undoCastleMove(move);
+	}
+	else {
+		if (move.getAction() != 0) {
+			undoMoveSpecialities(move);
+		}
 		assert(_board[destination] == move.getMovingPiece());
 		movePiece(destination, departure);
 		if (move.isCaptureMoveButNotEP()) {
@@ -314,12 +331,7 @@ std::string Board::getFen(uint32_t halfmovesPlayed) const {
 	result += isWhiteToMove()? " w" : " b";
 
 	result += " ";
-	std::string castling;
-	castling += getBoardState().isKingSideCastleAllowed<WHITE>() ? "K" : "";
-	castling += getBoardState().isQueenSideCastleAllowed<WHITE>() ? "Q" : "";
-	castling += getBoardState().isKingSideCastleAllowed<BLACK>() ? "k" : "";
-	castling += getBoardState().isQueenSideCastleAllowed<BLACK>() ? "q" : "";
-	result += castling.empty() ? "-" : castling;
+	result += getCastlingFen();
 
 	result += " ";
 	auto uncorrectedEp = getBoardState().getEP();
@@ -335,6 +347,36 @@ std::string Board::getFen(uint32_t halfmovesPlayed) const {
 	result += std::to_string(fullMoveNumber);
 
 	return result;
+}
+
+std::string Board::getCastlingFen() const {
+	// X-FEN: K/Q name the outermost rook on that side of the king, a rook further in is named by its file
+	auto rightChar = [this](Piece color, bool kingSide) {
+		const Square rookStart = kingSide ? _kingRookStartSquare[color] : _queenRookStartSquare[color];
+		const Rank rank = getRank(rookStart);
+		const File rookFile = getFile(rookStart);
+		const Piece rook = Piece(ROOK + color);
+		bool outermost = true;
+		if (_isChess960Castling) {
+			for (File file = File::A; file <= File::H; ++file) {
+				const bool beyond = kingSide ? file > rookFile : file < rookFile;
+				if (beyond && _board[computeSquare(file, rank)] == rook) {
+					outermost = false;
+				}
+			}
+		}
+		char letter = outermost ? (kingSide ? 'K' : 'Q') : static_cast<char>('A' + static_cast<int>(rookFile));
+		if (color == BLACK) {
+			letter = static_cast<char>(letter - 'A' + 'a');
+		}
+		return letter;
+	};
+	std::string castling;
+	if (getBoardState().isKingSideCastleAllowed<WHITE>()) castling += rightChar(WHITE, true);
+	if (getBoardState().isQueenSideCastleAllowed<WHITE>()) castling += rightChar(WHITE, false);
+	if (getBoardState().isKingSideCastleAllowed<BLACK>()) castling += rightChar(BLACK, true);
+	if (getBoardState().isQueenSideCastleAllowed<BLACK>()) castling += rightChar(BLACK, false);
+	return castling.empty() ? "-" : castling;
 }
 
 void Board::printPst(Piece piece) const {
@@ -392,7 +434,7 @@ void Board::print() const {
 
 bool Board::assertMove(Move move) const {
 	assert(move.getMovingPiece() != NO_PIECE);
-	assert(move.getDeparture() != move.getDestination());
+	assert(move.getDeparture() != move.getDestination() || move.isCastleMove());
 	if (!(move.getMovingPiece() == operator[](move.getDeparture()))) {
 		move.print();
 	}

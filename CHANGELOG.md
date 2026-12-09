@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Chess960**: `--openings variant=chess960` plays every game as Chess960 (Fischer Random), for
+  tournament, SPRT, SPSA and CLOP. Start positions are read with castling rights in Shredder-FEN
+  (`HFhf`) or X-FEN (`KQkq`, a file for an inner rook), in any order. UCI engines that offer
+  `UCI_Chess960` get it set before the game, an engine without it is reported; castles are sent
+  and read as the king taking its own rook, written as `O-O`/`O-O-O` in the PGN, which carries
+  `[Variant "chess960"]` and reads that tag back. A start position with castling start squares
+  other than e/a/h is played as Chess960 under `variant=standard` too. The board, the move
+  generation, check detection, game end and `--perft` handle Chess960 castles: a castle moves
+  king and rook as one, also when the king or rook already stands on its target, and a rook that
+  shields the king's target makes the castle illegal. WinBoard engines do not play Chess960.
 - **EPD position limit** (`EpdManager::initialize(..., maxPositions)`, `EpdManager::wasTruncated()`):
   a caller can read only the first positions of a large EPD file and learn whether the rest was
   left out. Without a limit everything is read, as before.
@@ -74,6 +84,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A castling right without its rook is dropped when a FEN is read**: `KQkq` with the rook on h1
+  missing gave a castle that moved a rook that was not there; such a right is now left out, and
+  the FEN is written without it. A castling field with a character other than a right, a rook
+  file or `-` makes the FEN invalid; it used to end the reading of the FEN there.
+- **A book without scores is read without reading past its nodes**: the book evaluation read two
+  payload bytes from every node, also from the two-byte nodes of a book without scores. The
+  Windows debug runtime stopped the unit tests there.
+- **The immediate stop of the engine test no longer depends on timing**: `go infinite` and `stop`
+  go to a UCI engine in a single write, so the stop is pending before the search starts. As a
+  command of its own the stop lost the race on a fast machine, and an engine that mishandles an
+  early stop (Qapla 0.3.0) passed the test. A WinBoard engine gets the stop right behind the
+  commands that start the search.
+- **Every engine start ends with a ready request**: `isready` was sent only when options were
+  set, and `setoption name Ponder` came after it, so `readyok` never confirmed the whole start.
+  Now the options and the ponder setting go first and `isready` always follows. A WinBoard engine
+  gets `ping` only if it reported `feature ping=1`; one without it never answers and was taken as
+  not started whenever options were set.
+- **An engine that is ending by itself is no longer reported as not terminated on Windows**:
+  `TerminateProcess` refuses such a process with error 5; qet threw there and left the process
+  and pipe handles open. It now waits for the process to end and closes the handles in every case.
+- **The ponder SPRT test runs five games at a time instead of ten**: ten games with a pondering
+  engine need about fourteen cores; on a ten-core Mac the pondering engine got only 1.25 times the
+  CPU time of its opponent instead of about 1.9 times, the ponder advantage vanished and the test
+  could end in H0.
 - **EPD results of a large position set are written and read in linear time**: every line of the
   result table searched the whole set for its position by id, so writing and reading it was
   quadratic - 600 000 positions never finished saving, and the GUI that autosaves them froze. A

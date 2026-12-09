@@ -43,4 +43,21 @@ uint64_t EngineAdapter::writeCommand(const std::string& command) {
     return process_.writeLine(command);
 }
 
+uint64_t EngineAdapter::writeCommands(const std::vector<std::string>& commands) {
+    if (terminating_ || commands.empty()) {
+        return 0;
+    }
+    std::scoped_lock lock(commandMutex_);
+    std::string joined;
+    for (const auto& command : commands) {
+        logToEngine(command, TraceLevel::command);
+        if (!joined.empty()) {
+            joined += '\n';
+        }
+        joined += command;
+    }
+    // writeLine emits the whole string, newlines included, in one write and appends the last newline.
+    return process_.writeLine(joined);
+}
+
 } // namespace QaplaTester

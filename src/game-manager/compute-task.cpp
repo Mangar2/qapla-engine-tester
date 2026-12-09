@@ -112,7 +112,7 @@ void ComputeTask::ponderMove(const std::optional<EngineEvent>& event) {
     }
 }
 
-void ComputeTask::computeMove() {
+void ComputeTask::computeMove(bool stopImmediately) {
     if (gameContext_.getPlayerCount() == 0) {
         return;
     }
@@ -135,6 +135,7 @@ void ComputeTask::computeMove() {
     GoLimits goLimits = createGoLimits(
         white->getTimeControl(), black->getTimeControl(),
         gameRecord.nextMoveIndex(), whiteTime, blackTime, gameRecord.isWhiteToMove());
+    goLimits.stopImmediately = stopImmediately;
 
     if (gameRecord.isWhiteToMove()) {
         white->computeMove(gameRecord, goLimits);

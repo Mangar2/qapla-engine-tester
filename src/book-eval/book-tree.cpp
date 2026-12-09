@@ -195,12 +195,15 @@ BookTree BookTree::read(const std::string& path) {
         const auto bits = static_cast<uint16_t>(byte(0) | (byte(1) << 8));
         tree.bits_[index] = bits;
         tree.parent_[index] = frames.back().parent;
-        const auto payload = static_cast<int16_t>(byte(2) | (byte(3) << 8));
-        if (tree.scoreVersion_ == 1) {
-            tree.scores_[tree.positionBefore(index)] = payload;
-        } else if (tree.scoreVersion_ == 2) {
-            // The node carries the position after its move from the side that played it.
-            tree.scores_[index + 1] = BookScore::negate(payload);
+        // Only a book with scores has the two payload bytes; a node of a plain book is two bytes.
+        if (tree.scoreVersion_ != 0) {
+            const auto payload = static_cast<int16_t>(byte(2) | (byte(3) << 8));
+            if (tree.scoreVersion_ == 1) {
+                tree.scores_[tree.positionBefore(index)] = payload;
+            } else {
+                // The node carries the position after its move from the side that played it.
+                tree.scores_[index + 1] = BookScore::negate(payload);
+            }
         }
         const Node node = nodeOf(bits);
         if (node.hasChild()) {

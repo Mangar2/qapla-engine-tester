@@ -189,6 +189,7 @@ Defines how start positions are selected
 | plies | string | all | Max number of plies per opening (all = unlimited) |
 | start | <number> | 1 | Index of first opening (1-based) |
 | policy | string | default | Opening switch policy: default, encounter, round |
+| variant | string | standard | Chess variant of the games: standard, chess960 |
 
 ## --perft
 

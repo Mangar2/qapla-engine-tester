@@ -70,6 +70,16 @@ public:
     }
 
     /**
+     * Only an engine that reported "feature ping=1" answers ping with pong. The feature
+     * defaults to 0, so an engine that stays silent about it gets no ping at startup.
+     *
+     * @return true if the engine reported ping=1.
+     */
+    bool supportsReadyRequest() const override {
+        return isEnabled("ping");
+    }
+
+    /**
      * An XBoard engine that reports "feature reuse=0" cannot play a second game in the
      * same process and must be restarted between games. The feature defaults to 1, so
      * engines that stay silent about it are kept running.
@@ -384,6 +394,7 @@ private:
     bool isAnalyzeMode_ = false;
 
     std::string lastOwnMove_; ///> The last move made by the engine in original format.
+    bool chess960Warned_ = false; ///> A Chess960 game has been reported as not supported
     std::string clearTimeControlCommand_; ///> The command to clear the time control before setting a new one.
 
 	GameStruct gameStruct_; 

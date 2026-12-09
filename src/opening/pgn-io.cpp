@@ -17,6 +17,7 @@
  * @copyright Copyright (c) 2025 Volker Böhm
  */
 #include <chrono>
+#include <cctype>
 #include <cmath>
 
 #include "pgn-io.h"
@@ -116,6 +117,18 @@ static void finalizeParsedTags(GameRecord& game) {
     if (auto it = tags.find("SetUp"); it != tags.end()) {
         if (it->second == "0") {
             // Nothing to do, this is the default
+        }
+    }
+    if (auto it = tags.find("Variant"); it != tags.end()) {
+        // Names other programs write for Chess960: chess960, Chess960, fischerandom, Fischer Random, frc
+        std::string variant;
+        for (const char ch : it->second) {
+            if (std::isalnum(static_cast<unsigned char>(ch)) != 0) {
+                variant += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            }
+        }
+        if (variant == "chess960" || variant == "fischerandom" || variant == "fischerrandom" || variant == "frc") {
+            game.setChess960(true);
         }
     }
     if (auto it = tags.find("Round"); it != tags.end()) {

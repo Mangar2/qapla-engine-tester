@@ -191,7 +191,9 @@ namespace QaplaInterface {
 
             if (count != 2 && count != 3) { return false; }
 
-            departureFile = 4;
+            // No departure file: in Chess960 the king may start on any file; the castle is found as the king's move
+            // without departure and destination rank
+            departureFile = NO_POS;
             departureRank = NO_POS;
             destinationRank = NO_POS;
             piece = 'K';

@@ -164,8 +164,10 @@ public:
 
     /**
      * @brief computes a single move for the current position.
+     * @param stopImmediately true: the stop is sent together with the search command, so the
+     *        engine has it before it starts searching (engine test for an immediate stop).
      */
-    void computeMove();
+    void computeMove(bool stopImmediately = false);
 
     /**
      * @brief allows pondering on a previous event.

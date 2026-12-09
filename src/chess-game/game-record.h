@@ -213,6 +213,22 @@ public:
 	[[nodiscard]] bool getStartPos() const { return startPos_; }
 
 	/**
+	 * @brief True, if the game is Chess960: its castles are those of Chess960, engines play it with UCI_Chess960
+	 * and the PGN carries the tag Variant "chess960".
+	 */
+	[[nodiscard]] bool isChess960() const { return chess960_; }
+
+	/**
+	 * @brief Sets whether the game is Chess960.
+	 */
+	void setChess960(bool chess960) {
+		if (chess960_ != chess960) {
+			changeTracker_.trackModification();
+		}
+		chess960_ = chess960;
+	}
+
+	/**
 	 * @brief Returns the starting position in FEN format.
 	 * @return The starting position as a FEN string.
 	 */
@@ -601,6 +617,7 @@ public:
 private:
 	std::map<std::string, std::string> tags_;
 	bool startPos_ = true;
+	bool chess960_ = false;
 	std::string startFen_;
 	std::string positionName_; ///> Optional name of the starting position (e.g. ECO code, opening name or epd name)
 	std::vector<MoveRecord> moves_;

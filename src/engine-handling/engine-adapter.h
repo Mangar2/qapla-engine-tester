@@ -30,6 +30,7 @@
 #include <cstdint>
 #include <unordered_map>
 #include <optional>
+#include <vector>
 #include <functional>
 #include <atomic>
 #include <mutex>
@@ -160,6 +161,17 @@ public:
 	 */
     uint64_t writeCommand(const std::string& command);
 
+	/**
+	 * @brief Sends several commands to the engine's stdin in a single write.
+	 *
+	 * All commands sit in the engine's input buffer before it reads the first one, so no timing
+	 * decides whether a later command arrives before the engine has acted on an earlier one.
+	 * Each command is logged on its own line.
+	 * @param commands Commands to send (each without newline).
+	 * @return Timestamp when the commands were sent.
+	 */
+    uint64_t writeCommands(const std::vector<std::string>& commands);
+
     /**
      * @brief Assigns a logger function to use for engine communication output.
      *        Typically called by the EngineWorker to inject context.
@@ -190,6 +202,17 @@ public:
      * @return true if ProtocolOk is mandatory for this protocol, false if optional.
      */
     [[nodiscard]] virtual bool isProtocolOkRequired() const = 0;
+
+    /**
+     * @brief Tells whether the engine can answer a ready request (askForReady).
+     *
+     * The EngineWorker ends the startup with a ready request only if the engine can answer it;
+     * otherwise it would wait for an answer that never comes and take the engine as not started.
+     * Valid after the protocol handshake.
+     *
+     * @return true if the engine answers askForReady.
+     */
+    [[nodiscard]] virtual bool supportsReadyRequest() const = 0;
 
     /**
      * Indicates whether the engine itself asks to be restarted between games.

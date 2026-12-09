@@ -18,6 +18,7 @@
  */
 #pragma once
 
+#include <optional>
 #include <string>
 #include "engine-adapter.h"
 
@@ -50,6 +51,13 @@ public:
      * @return true — UCI requires ProtocolOk.
      */
     bool isProtocolOkRequired() const override {
+        return true;
+    }
+
+    /**
+     * @return true — every UCI engine answers isready with readyok.
+     */
+    bool supportsReadyRequest() const override {
         return true;
     }
 
@@ -135,6 +143,14 @@ private:
       * @return Parsed EngineEvent for handshake processing.
       */
     EngineEvent readUciEvent(const EngineLine& engineLine);
+
+    /**
+     * @brief Sets UCI_Chess960 for the next game, if the engine offers it and the value changes
+     */
+    void setChess960(bool chess960);
+
+    std::optional<bool> chess960Sent_; // the last value of UCI_Chess960 sent to the engine
+    bool chess960Warned_ = false; // the missing UCI_Chess960 has been reported
 
     static constexpr std::chrono::milliseconds engineIntroScanDuration{ 50 };
     static constexpr std::chrono::milliseconds uciHandshakeTimeout{ 3000 };

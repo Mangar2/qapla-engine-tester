@@ -41,6 +41,12 @@ namespace QaplaBasics {
 		void doMove(Move move);
 		void updateStateOnDoMove(Square departure, Square destination);
 
+		/**
+		 * Updates the board state for a castle: side to move, ep, castling rights, halfmove clock. A castle is
+		 * never a capture, even when the own rook stands on the king's target (Chess960).
+		 */
+		void updateStateOnCastle(Square kingStart);
+
 		/*
 		 * Undoes a previously made move on the move
 		 * @param move move previously made
@@ -298,6 +304,12 @@ namespace QaplaBasics {
 		[[nodiscard]] auto getKingSquare() const { return kingSquares[COLOR]; }
 
 		/**
+		 * Gets the start square of the king (the square castling starts from)
+		 */
+		template <Piece COLOR>
+		[[nodiscard]] auto getKingStartSquare() const { return _kingStartSquare[COLOR]; }
+
+		/**
 		 * Gets the start square of the king rook
 		 */
 		template <Piece COLOR>
@@ -384,6 +396,22 @@ namespace QaplaBasics {
 		void setCastlingRight(Piece color, bool kingSide, bool allow) {
 			_boardState.setCastlingRight(color, kingSide, allow);
 		}
+
+		/**
+		 * Sets the start squares of king and rooks of one color, from which castling starts (Chess960), and rebuilds
+		 * the castling rights mask. clear() sets them back to e1/h1/a1 and e8/h8/a8.
+		 */
+		void setCastlingStartSquares(Piece color, Square kingStart, Square kingRookStart, Square queenRookStart);
+
+		/**
+		 * True, if a start square of king or rooks differs from standard chess
+		 */
+		[[nodiscard]] bool isChess960Castling() const { return _isChess960Castling; }
+
+		/**
+		 * The square of the rook a castle moves: the king or queen rook start square of the moving color
+		 */
+		[[nodiscard]] Square getCastleRookStartSquare(Move castle) const;
 
 		/**
 		 * Gets the hash key for the pawn structure
@@ -502,10 +530,28 @@ namespace QaplaBasics {
 		[[nodiscard]] bool assertMove(Move move) const;
 
 		/**
-		 * handles EP, Castling, Promotion 
+		 * handles EP and Promotion
 		 */
 		void doMoveSpecialities(Move move);
 		void undoMoveSpecialities(Move move);
+
+		/**
+		 * Executes a castle as one block: king and rook leave their start squares, then both are put on their targets.
+		 * In Chess960 a start square can be a target, or the target of the other piece, so the ordinary move of the
+		 * king onto its target cannot be used.
+		 */
+		void doCastleMove(Move move);
+
+		/**
+		 * Takes a castle back: king and rook leave their targets, then both are put back on their start squares
+		 */
+		void undoCastleMove(Move move);
+
+		/**
+		 * The castling rights field of the fen: KQkq, in Chess960 a rook file (X-FEN) for a rook that is not the
+		 * outermost on its side of the king
+		 */
+		[[nodiscard]] std::string getCastlingFen() const;
 
 		void printPst(Piece piece) const;
 
@@ -529,6 +575,7 @@ namespace QaplaBasics {
 		std::array<Square, 2> _queenRookStartSquare;
 		std::array<Square, 2> _kingRookStartSquare;
 		std::array<uint16_t, static_cast<uint32_t>(BOARD_SIZE)> _clearCastleFlagMask;
+		bool _isChess960Castling = false;
 	};
 }
 

@@ -492,24 +492,15 @@ TestResult runImmediateStopTest(const EngineConfig& engineConfig)
         
         static constexpr auto ANALYZE_TEST_TIMEOUT = std::chrono::milliseconds(500);
         static constexpr auto LONGER_TIMEOUT = std::chrono::milliseconds(2000);
-        static constexpr auto STOP_POLL_INTERVAL = std::chrono::milliseconds(1);
-        static constexpr int STOP_POLL_LIMIT = 2;
-        // Whether the engine already has a move when the stop arrives is a race, so a single
-        // attempt misses engines that answered correctly only because they were quick enough.
-        // Repeating the scenario - each time as a new game, so that no result of the previous
-        // search can be reused - catches such engines far more often.
-        //
-        // Idea for a deterministic version (not implemented, it would have to be threaded through
-        // ComputeTask, GameContext, EngineWorker and the adapter down to the process layer):
-        // send "go infinite\nstop" in a *single* write to the engine's stdin. EngineProcess::
-        // writeLine already emits its whole string in one write, so both lines sit in the engine's
-        // input buffer before it has read the first one - whether it reads commands line by line or
-        // in a separate thread, the stop is pending before the search touches its first root node.
-        // That is the only condition under which the defect this test looks for shows up: an engine
-        // needs roughly 100 nodes at the root, well below a tenth of a millisecond, so any attempt
-        // to hit the window by delaying the stop, or to observe it via info lines, is hopeless -
-        // there is nothing to time and nothing to observe. Winning the race by ordering instead of
-        // by timing would turn the attempts below from a lottery into a reproducible check.
+        // The defect this test looks for shows up only when the stop is pending before the search
+        // touches its first root node: an engine needs roughly 100 nodes at the root, well below a
+        // tenth of a millisecond, so a stop sent as a command of its own loses that race on a fast
+        // machine. The UCI adapter therefore sends "go infinite" and "stop" in a single write to the
+        // engine's stdin - both lines sit in the engine's input buffer before it has read the first
+        // one, whether it reads commands line by line or in a separate thread. That wins the race by
+        // ordering instead of by timing. A Winboard search is started by several commands; there the
+        // stop follows as its own write right behind them.
+        // Each attempt is a new game, so that no result of the previous search can be reused.
         static constexpr int IMMEDIATE_STOP_ATTEMPTS = 10;
 
         TimeControl t;
@@ -519,25 +510,7 @@ TestResult runImmediateStopTest(const EngineConfig& engineConfig)
         for (int attempt = 1; attempt <= IMMEDIATE_STOP_ATTEMPTS; ++attempt) {
             computeTask->newGame();
             computeTask->setPosition(false, "3r1r2/pp1q2bk/2n1nppp/2p5/3pP1P1/P2P1NNQ/1PPB3P/1R3R1K w - - 0 1");
-            computeTask->computeMove();
-
-            bool stopSent = false;
-            for (int attempts = 0; attempts < STOP_POLL_LIMIT; ++attempts) {
-                stopSent = computeTask->moveNow();
-                if (stopSent) {
-                    break;
-                }
-                std::this_thread::sleep_for(STOP_POLL_INTERVAL);
-            }
-
-            if (!stopSent) {
-                const auto message = std::format(
-                    "Stop command could not be issued before poll limit (attempt {} of {})",
-                    attempt, IMMEDIATE_STOP_ATTEMPTS);
-                Logger::reportLogger().logAligned("Testing immediate stop:", message);
-                checklist->logReport("correct-after-immediate-stop", false, message);
-                return {TestResultEntry("Immediate stop test", message, false)};
-            }
+            computeTask->computeMove(true);
 
             bool finished = computeTask->getFinishedFuture().wait_for(ANALYZE_TEST_TIMEOUT) == std::future_status::ready;
             if (!finished) {

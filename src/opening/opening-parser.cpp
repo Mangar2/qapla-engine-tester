@@ -286,7 +286,7 @@ void OpeningParser::registerBookParser() {
 
 void OpeningParser::addParser(const std::string& name, const std::vector<std::string>& extensions, const OpeningParserFunction& parser) {
     parsers_.push_back({
-       .name = name, .extensions = extensions, .parser = parser
+       .name = name, .extensions = extensions, .parser = parser, .compact = {}
     });
 }
 

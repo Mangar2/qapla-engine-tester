@@ -71,13 +71,17 @@ void EngineWorker::asyncStartup(const OptionValues& optionValues) {
             }
             if (!options.empty()) {
                 adapter.setOptionValues(options);
+            }
+            adapter.setPonder(engineConfig_.isPonderEnabled());
+            // The ready request confirms everything sent so far; an engine that cannot answer it
+            // (a WinBoard engine without ping) is taken as started without it.
+            if (adapter.supportsReadyRequest()) {
                 armHandshake(EngineEvent::Type::ReadyOk);
                 adapter.askForReady();
                 if (!waitForHandshake(ReadyTimeoutOption)) {
                     throw std::runtime_error("Engine " + getEngineName() + " failed ready ok handshake after setoptions");
                 }
             }
-            adapter.setPonder(engineConfig_.isPonderEnabled());
             startupPromise_.set_value(); 
 			workerState_ = WorkerState::running;
         }

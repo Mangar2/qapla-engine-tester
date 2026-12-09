@@ -132,7 +132,7 @@ TEST_CASE("A game survives being written and read again", "[unit][pgn]") {
 
     PgnSave writer;
     // The game is unfinished on purpose - the comments are what this checks, not the result.
-    writer.setOptions({ .onlyFinishedGames = false, .includeClock = true, .includeEval = true,
+    writer.setOptions({ .file = {}, .onlyFinishedGames = false, .includeClock = true, .includeEval = true,
         .includePv = true, .includeDepth = true });
     std::ostringstream out;
     writer.saveGameToStream(out, game);

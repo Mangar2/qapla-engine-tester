@@ -65,6 +65,9 @@ void PgnSave::saveTags(std::ostream& out, const GameRecord& game) {
     else {
         out << "[SetUp \"0\"]\n";
     }
+    if (game.isChess960()) {
+        out << "[Variant \"chess960\"]\n";
+    }
     if (!event_.empty()) {
         out << "[Event \"" << event_ << "\"]\n";
     }
@@ -144,7 +147,7 @@ void PgnSave::saveTags(std::ostream& out, const GameRecord& game) {
         "White", "WhiteTimeControl"
     };
     for (const auto& [key, value] : game.getTags()) {
-        if (writtenHere.contains(key)) {
+        if (writtenHere.contains(key) || (key == "Variant" && game.isChess960())) {
             continue;
         }
         out << "[" << key << " \"" << value << "\"]\n";

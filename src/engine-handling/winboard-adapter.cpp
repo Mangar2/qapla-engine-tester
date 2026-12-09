@@ -18,6 +18,7 @@
  */
 
 
+#include <format>
 #include <iostream>
 #include <sstream>
 #include <chrono>
@@ -77,6 +78,12 @@ void WinboardAdapter::startProtocol() {
 }
 
 void WinboardAdapter::newGame(const GameRecord& gameRecord, bool engineIsWhite) {
+    if (gameRecord.isChess960() && !chess960Warned_) {
+        // The castles of Chess960 are not translated to the WinBoard protocol (variant fischerandom, O-O)
+        chess960Warned_ = true;
+        Logger::reportLogger().log(std::format("Engine {} uses the WinBoard protocol, which plays no Chess960 in "
+            "this tester", identifier_), TraceLevel::error);
+    }
     gameStruct_ = gameRecord.createGameStruct();
     sendPosition(gameStruct_);
     const auto& timeControl = engineIsWhite ? 
@@ -302,17 +309,26 @@ uint64_t WinboardAdapter::computeMove(const GameStruct& game,
     const GoLimits& limits,
     [[maybe_unused]] bool ponderHit) 
 {
+    uint64_t sent = 0;
     if (limits.infinite) {
         setForceMode();
-        return catchupMovesAndGo(game, true);
-    } 
-    if (isEnabled("time") && !limits.mateIn && !limits.depth && !limits.nodes && !limits.moveTimeMs) {
-        uint64_t time = game.isWhiteToMove ? limits.wtimeMs : limits.btimeMs;
-        uint64_t otim = game.isWhiteToMove ? limits.btimeMs : limits.wtimeMs;
-        writeCommand("time " + std::to_string(time / 10));
-        writeCommand("otim " + std::to_string(otim / 10));
+        sent = catchupMovesAndGo(game, true);
     }
-    return catchupMovesAndGo(game);
+    else {
+        if (isEnabled("time") && !limits.mateIn && !limits.depth && !limits.nodes && !limits.moveTimeMs) {
+            uint64_t time = game.isWhiteToMove ? limits.wtimeMs : limits.btimeMs;
+            uint64_t otim = game.isWhiteToMove ? limits.btimeMs : limits.wtimeMs;
+            writeCommand("time " + std::to_string(time / 10));
+            writeCommand("otim " + std::to_string(otim / 10));
+        }
+        sent = catchupMovesAndGo(game);
+    }
+    if (limits.stopImmediately) {
+        // The search may be started by several commands, so the stop follows as its own write,
+        // right behind them and before any answer of the engine is read.
+        moveNow();
+    }
+    return sent;
 }
 
 void WinboardAdapter::askForReady() {

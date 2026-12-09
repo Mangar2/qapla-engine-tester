@@ -56,6 +56,7 @@ void GameRecord::setStartPosition(const GameRecord &source, uint32_t toPly,
     isWhiteToMoveAtStart_ = source.isWhiteToMoveAtStart_;
     currentPly_ = 0;
     startPos_ = source.startPos_;
+    chess960_ = source.chess960_;
     startFen_ = source.startFen_;
     gameEndCause_ = GameEndCause::Ongoing;
     gameResult_ = GameResult::Unterminated;
@@ -202,6 +203,7 @@ bool GameRecord::isUpdate(const GameRecord &other) const
 bool GameRecord::isDifferent(const GameRecord &other) const
 {
     return startPos_ != other.startPos_ ||
+           chess960_ != other.chess960_ ||
            startFen_ != other.startFen_ ||
            isWhiteToMoveAtStart_ != other.isWhiteToMoveAtStart_ ||
            whiteEngineName_ != other.whiteEngineName_ ||
@@ -248,6 +250,7 @@ GameRecord GameRecord::createMinimalCopy() const
 {
     GameRecord record;
     record.startPos_ = startPos_;
+    record.chess960_ = chess960_;
     record.startFen_ = startFen_;
     record.currentPly_ = currentPly_;
     record.gameEndCause_ = gameEndCause_;
@@ -272,6 +275,7 @@ GameRecord GameRecord::copyAllButPosition() const
 {
     GameRecord record;
     record.tags_ = tags_;
+    record.chess960_ = chess960_;
     record.whiteTimeControl_ = whiteTimeControl_;
     record.blackTimeControl_ = blackTimeControl_;
     record.whiteEngineName_ = whiteEngineName_;

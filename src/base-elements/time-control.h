@@ -45,6 +45,9 @@ struct GoLimits {
     // List of moves to limit the search to (if supported by engine)
     std::optional<std::vector<std::string>> limitMoves;
     bool infinite = false;
+    // The stop follows the search command in the same write to the engine, so it is pending
+    // before the engine starts searching. Used by the engine test for an immediate stop.
+    bool stopImmediately = false;
 };
 
 /**

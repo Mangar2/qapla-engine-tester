@@ -935,12 +935,19 @@ void EngineProcess::terminate()
         if (TerminateProcess(childProcess_, 1) == 0)
         {
             DWORD error = GetLastError();
-            throw std::runtime_error("TerminateProcess failed with error code: " + std::to_string(error));
+            // A process already on its way out refuses TerminateProcess with ERROR_ACCESS_DENIED.
+            // It ends by itself, so it is waited for below like a terminated one.
+            if (error != ERROR_ACCESS_DENIED)
+            {
+                closeAllHandles();
+                throw std::runtime_error("TerminateProcess failed with error code: " + std::to_string(error));
+            }
         }
     }
     else
     {
         DWORD error = GetLastError();
+        closeAllHandles();
         throw std::runtime_error("GetExitCodeProcess failed with error code: " + std::to_string(error));
     }
     bool exited = waitForExit(std::chrono::seconds(5)); 

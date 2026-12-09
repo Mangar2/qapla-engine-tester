@@ -35,6 +35,8 @@ struct Openings {
     uint32_t start = 0;
     uint32_t seed = 815;
     std::string policy = "default";
+    // Every game is Chess960 (Fischer Random)
+    bool chess960 = false;
 };
 
 } // namespace QaplaTester

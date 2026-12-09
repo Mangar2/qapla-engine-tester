@@ -183,11 +183,12 @@ QaplaBasics::Move PlayerContext::handleBestMove(const EngineEvent& event) {
     // Must be calculated before doMove
     std::string san = gameState_.moveToSan(move);
     gameState_.doMove(move);
-    engine_->bestMoveReceived(san, move.getLAN());
+    const std::string lan = gameState_.moveToLan(move);
+    engine_->bestMoveReceived(san, lan);
 
     std::scoped_lock curMoveLock(currentMoveMutex_);
     currentMove_.updateFromBestMove(gameState_.getHalfmovesPlayed(), engine_->getIdentifier(),
-        event, move.getLAN(), san, computeMoveStartTimestamp_, 
+        event, lan, san, computeMoveStartTimestamp_, 
         gameState_.getHalfmoveClock());
     return move;
 }
@@ -428,7 +429,7 @@ void PlayerContext::doMove(QaplaBasics::Move move) {
 		throw AppError::make("PlayerContext::doMove; Cannot do move without an engine.");
 	}
     // This method is only called with a checked move thus beeing empty should never happen
-    std::string lanMove = move.getLAN();
+    std::string lanMove = gameState_.moveToLan(move);
     if (isAssumedPondering()) {
         computeState_ = ponderMove_ == lanMove ? ComputeState::PonderHit : ComputeState::PonderMiss;
     }

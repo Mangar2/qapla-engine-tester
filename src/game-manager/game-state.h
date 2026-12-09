@@ -114,10 +114,29 @@ public:
 	void undoMove();
 
 	/**
-	 * Find the correct move providing a partial move information
+	 * Find the correct move providing a partial move information.
+	 * A castle is found by the king taking its own rook (UCI_Chess960, accepted in both modes), by "O-O"/"O-O-O"
+	 * and, in standard chess only, by the king's target g/c. In Chess960 a king move to g/c is an ordinary king move.
 	 * @param moveStr The move string to parse.
 	 */
 	QaplaBasics::Move stringToMove(const std::string& moveStr, bool requireLan);
+
+	/**
+	 * @brief The move in long algebraic notation as an engine expects it: in Chess960 a castle is written as the
+	 * king taking its own rook (UCI_Chess960), "e1h1" instead of "e1g1".
+	 */
+	[[nodiscard]] std::string moveToLan(const QaplaBasics::Move& move) const;
+
+	/**
+	 * @brief Sets whether the game is Chess960. Kept over setFen; a start position whose castling start squares
+	 * differ from standard chess is always played as Chess960.
+	 */
+	void setChess960(bool chess960) { chess960_ = chess960; }
+
+	/**
+	 * @brief True, if the game is Chess960: set so, or the start position has castling start squares of Chess960.
+	 */
+	[[nodiscard]] bool isChess960() const { return chess960_ || startIsChess960_; }
 
 	/**
 	 * Attempts to resolve a move from partially specified parameters.
@@ -258,6 +277,8 @@ private:
 	std::vector<QaplaBasics::Move> moveList_;  // list of moves played so far
 	std::vector<QaplaBasics::BoardState> boardState_; // list of board states
 	std::vector<uint64_t> hashList_; // list of hash values
+	bool chess960_ = false; // the game is Chess960 by its setting
+	bool startIsChess960_ = false; // the start position has castling start squares of Chess960
 	GameEndCause gameEndCause_ = GameEndCause::Ongoing; // cause of game end
 	GameResult gameResult_ = GameResult::Unterminated; // result of the game
 };

@@ -62,6 +62,7 @@ bool GameState::setFen(bool startPos, const std::string& fen) {
 		Logger::reportLogger().log("GameState::setFen: Invalid FEN string: " + fen, TraceLevel::error);
 		position_.clear();
 	}
+	startIsChess960_ = position_.isChess960Castling();
 	return isValid;
 }
 
@@ -214,8 +215,34 @@ QaplaBasics::Move GameState::stringToMove(const std::string& moveStr, bool requi
 	Piece promotePiece = charToPiece(whiteToMove ? toupper(promotePieceChar) : tolower(promotePieceChar));
 	Piece movingPiece = charToPiece(whiteToMove ? toupper(movingPieceChar) : tolower(movingPieceChar));
 
+	// "O-O" / "O-O-O": a king move with destination file only
+	const bool isCastleNotation = isKing(movingPiece) && departureFile == -1 && departureRank == -1 &&
+		destinationRank == -1;
+	const bool chess960 = isChess960();
+
 	for (uint32_t moveNo = 0; moveNo < moveList.getTotalMoveAmount(); moveNo++) {
 		const QaplaBasics::Move move = moveList[moveNo];
+
+		if (move.isCastleMove()) {
+			if (isCastleNotation) {
+				if (getFile(move.getDestination()) == File(destinationFile)) {
+					return move;
+				}
+				continue;
+			}
+			// The king taking its own rook
+			if (departureFile != -1 && departureRank != -1 && destinationFile != -1 && destinationRank != -1 &&
+				move.getDeparture() == computeSquare(File(departureFile), Rank(departureRank)) &&
+				position_.getCastleRookStartSquare(move) == computeSquare(File(destinationFile), Rank(destinationRank))) {
+				return move;
+			}
+			if (chess960) {
+				continue;
+			}
+		}
+		else if (isCastleNotation) {
+			continue;
+		}
 
 		if ((movingPiece == NO_PIECE || move.getMovingPiece() == movingPiece) &&
 			(departureFile == -1 || getFile(move.getDeparture()) == File(departureFile)) &&
@@ -234,6 +261,13 @@ QaplaBasics::Move GameState::stringToMove(const std::string& moveStr, bool requi
 	}
 
 	return foundMove;
+}
+
+std::string GameState::moveToLan(const QaplaBasics::Move& move) const {
+	if (!isChess960() || !move.isCastleMove()) {
+		return move.getLAN();
+	}
+	return squareToString(move.getDeparture()) + squareToString(position_.getCastleRookStartSquare(move));
 }
 
 std::tuple<QaplaBasics::Move, bool, bool> GameState::resolveMove(
@@ -262,10 +296,15 @@ std::tuple<QaplaBasics::Move, bool, bool> GameState::resolveMove(
 		if (fromSquare && getRank(move.getDeparture()) != Rank(getRank(*fromSquare))) {
 			continue;
 		}
-		if (toSquare && getFile(move.getDestination()) != File(getFile(*toSquare))) {
+		// A castle is also given as the king onto its own rook (Chess960)
+		const bool isCastleOntoRook = toSquare && move.isCastleMove() &&
+			position_.getCastleRookStartSquare(move) == *toSquare;
+		if (toSquare && !isCastleOntoRook && move.getDestination() != *toSquare) {
 			continue;
 		}
-		if (toSquare && getRank(move.getDestination()) != Rank(getRank(*toSquare))) {
+		// In Chess960 a king onto g/c with a castle possible may be a castle or an ordinary king move; the castle is
+		// chosen by the king onto its rook only
+		if (toSquare && isChess960() && move.isCastleMove() && !isCastleOntoRook) {
 			continue;
 		}
 		if (move.getPromotion() == NO_PIECE) {
@@ -284,11 +323,13 @@ std::tuple<QaplaBasics::Move, bool, bool> GameState::resolveMove(
 GameRecord GameState::setFromGameRecordAndCopy(const GameRecord& game, std::optional<uint32_t> plies, 
 	bool verbose) {
 	GameRecord copy = game.copyAllButPosition();
+	setChess960(game.isChess960());
 	if (!setFen(game.getStartPos(), game.getStartFen())) {
 		return copy;
 	}
 	copy.setStartPosition(game.getStartPos(), getFen(), isWhiteToMove(), position_.getStartHalfmoves(),
 		game.getWhiteEngineName(), game.getBlackEngineName());
+	copy.setChess960(isChess960());
 	const auto& moves = game.history();
 	auto maxPly = static_cast<uint32_t>(moves.size());
 	if (plies) {
@@ -306,7 +347,7 @@ GameRecord GameState::setFromGameRecordAndCopy(const GameRecord& game, std::opti
 			}
 			return copy;
 		}
-		move.lan_ = parsed.getLAN();
+		move.lan_ = moveToLan(parsed);
 		move.san_ = moveToSan(parsed);
 		copy.addMove(move);
 		doMove(parsed);
@@ -328,6 +369,7 @@ GameRecord GameState::setFromGameRecordAndCopy(const GameRecord& game, std::opti
 }
 
 void GameState::setFromGameRecord(const GameRecord& game, std::optional<uint32_t> plies) {
+	setChess960(game.isChess960());
 	setFen(game.getStartPos(), game.getStartFen());
 	const auto& moves = game.history();
 	auto maxPly = static_cast<uint32_t>(moves.size());
