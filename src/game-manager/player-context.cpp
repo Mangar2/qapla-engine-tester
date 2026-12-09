@@ -402,7 +402,11 @@ void PlayerContext::cancelCompute() {
     if (!engine_) { return; }
     constexpr auto readyTimeout = std::chrono::seconds{ 1 };
     if (computeState_ != ComputeState::Idle) {
-        engine_->stopCompute(true);
+        // Without a ponder move the engine was not told to ponder (a UCI engine got no "go ponder"),
+        // so no bestmove answers the stop: waiting for one would only run into the timeout.
+        const bool idleWithoutPonderMove =
+            computeState_ == ComputeState::PonderingOrIdle && ponderMove_.empty();
+        engine_->stopCompute(!idleWithoutPonderMove);
         checkReady(readyTimeout);
     }
     computeState_ = ComputeState::Idle;

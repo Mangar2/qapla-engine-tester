@@ -114,6 +114,16 @@ public:
     void terminate();
 
     /**
+     * @brief Kills every engine process this program has started and not yet reaped.
+     *
+     * Meant for a program that is being ended by a signal: an engine searching without a
+     * time limit (pondering, infinite analysis) does not read its input and would outlive it.
+     * Async-signal-safe on POSIX, so it may be called from a signal handler. On Windows the
+     * engines are kept in a job object that ends them with this program anyway.
+     */
+    static void killAllEngines() noexcept;
+
+    /**
      * @brief Checks if the engine process is still running.
      * @return true if the process is alive.
      */

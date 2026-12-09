@@ -59,6 +59,79 @@ namespace QaplaTester {
 
 using QaplaHelpers::Timer;
 
+namespace {
+#ifdef _WIN32
+/**
+ * @brief Returns the job object all engine processes are put in.
+ *
+ * The job ends its processes when its last handle is closed, which happens when this program
+ * ends, however it ends. The handle is not inheritable, so no engine keeps the job alive.
+ */
+HANDLE engineJob() {
+    static HANDLE job = [] {
+        HANDLE handle = CreateJobObjectA(nullptr, nullptr);
+        if (handle != nullptr) {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if (SetInformationJobObject(handle, JobObjectExtendedLimitInformation, &info, sizeof(info)) == 0) {
+                CloseHandle(handle);
+                handle = nullptr;
+            }
+        }
+        return handle;
+    }();
+    return job;
+}
+#else
+/**
+ * @brief Process ids of the engines started and not yet reaped; 0 marks a free slot.
+ *
+ * Lock-free atomics, so a signal handler can read them. A slot is freed when its process is
+ * reaped, before the id can be given to another process.
+ */
+constexpr std::size_t MAX_TRACKED_ENGINES = 8192;
+std::array<std::atomic<pid_t>, MAX_TRACKED_ENGINES> trackedEnginePids{};
+static_assert(std::atomic<pid_t>::is_always_lock_free);
+
+void trackEnginePid(pid_t pid) {
+    for (auto& slot : trackedEnginePids) {
+        pid_t expected = 0;
+        if (slot.compare_exchange_strong(expected, pid)) {
+            return;
+        }
+    }
+}
+
+void untrackEnginePid(pid_t pid) {
+    if (pid <= 0) {
+        return;
+    }
+    for (auto& slot : trackedEnginePids) {
+        pid_t expected = pid;
+        if (slot.compare_exchange_strong(expected, 0)) {
+            return;
+        }
+    }
+}
+#endif
+} // namespace
+
+void EngineProcess::killAllEngines() noexcept {
+#ifdef _WIN32
+    HANDLE job = engineJob();
+    if (job != nullptr) {
+        TerminateJobObject(job, 1);
+    }
+#else
+    for (const auto& slot : trackedEnginePids) {
+        const pid_t pid = slot.load();
+        if (pid > 0) {
+            kill(pid, SIGKILL);
+        }
+    }
+#endif
+}
+
 #ifndef _WIN32
 namespace {
 
@@ -262,6 +335,10 @@ void EngineProcess::startWin32Overlapped() {
 
     childProcess_ = piProcInfo.hProcess;
     CloseHandle(piProcInfo.hThread);
+    if (HANDLE job = engineJob(); job != nullptr) {
+        // Without the job the engine would survive this program if it is killed
+        AssignProcessToJobObject(job, childProcess_);
+    }
     win32IoData_ = std::make_unique<Win32IoData>();
 
 }
@@ -406,6 +483,7 @@ void EngineProcess::start()
         msg += strerror(execError);
         throw std::runtime_error(msg);
     }
+    trackEnginePid(childPid_);
 #endif
 }
 
@@ -702,7 +780,10 @@ void EngineProcess::readFromPipeBlocking()
         // Check if process is really dead or just closed stdout
         int status = 0;
         pid_t waitResult = waitpid(childPid_, &status, WNOHANG);
-        
+        if (waitResult > 0) {
+            untrackEnginePid(childPid_);
+        }
+
         std::string errorMsg = std::format(
             "{} EOF detected: PID={} waitpid={} WIFEXITED={} WEXITSTATUS={} WIFSIGNALED={} WTERMSIG={}",
             identifier_,
@@ -862,6 +943,7 @@ bool EngineProcess::waitForExit(std::chrono::milliseconds timeout)
                 std::cout << "[" << Timer::getCurrentTimeMs() << "] " << identifier_ 
                           << " waitForExit: PID " << childPid_ << " exited" << std::endl;
             }
+            untrackEnginePid(childPid_);
             childPid_ = -1; // Mark process as terminated
             return true; 
         }
@@ -885,6 +967,7 @@ bool EngineProcess::waitForExit(std::chrono::milliseconds timeout)
                     std::cout << "[" << Timer::getCurrentTimeMs() << "] " << identifier_ 
                               << " waitForExit: PID " << childPid_ << " - no child (ECHILD)" << std::endl;
                 }
+                untrackEnginePid(childPid_);
                 childPid_ = -1; // Mark process as terminated
                 return true;    // No child process, considered as exited
             }
@@ -1052,7 +1135,11 @@ bool EngineProcess::isRunning() const
     return status == STILL_ACTIVE;
 #else
     int status;
-    return waitpid(childPid_, &status, WNOHANG) == 0;
+    const pid_t result = waitpid(childPid_, &status, WNOHANG);
+    if (result > 0) {
+        untrackEnginePid(childPid_);
+    }
+    return result == 0;
 #endif
 }
 

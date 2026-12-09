@@ -27,6 +27,7 @@
 #include "cli/app-runner.h"
 
 #include "game-manager/game-manager-pool.h"
+#include "engine-handling/engine-process.h"
 
 #include "base-elements/app-error.h"
 #include "base-elements/timer.h"
@@ -44,6 +45,31 @@
 using namespace QaplaTester;
 using QaplaHelpers::Timer;
 
+#ifndef _WIN32
+/**
+ * @brief Ends the engines before this program ends by the signal.
+ *
+ * An engine that searches without a time limit does not read its input, so it would not notice
+ * that this program is gone and keep running. The signal is then raised again with its default
+ * action, so the program ends exactly as it would have without the handler.
+ */
+extern "C" void endEnginesOnSignal(int signalNumber) {
+    EngineProcess::killAllEngines();
+    signal(signalNumber, SIG_DFL);
+    raise(signalNumber);
+}
+
+static void installSignalHandlers() {
+    signal(SIGPIPE, SIG_IGN);
+    struct sigaction action {};
+    action.sa_handler = endEnginesOnSignal;
+    sigemptyset(&action.sa_mask);
+    for (int signalNumber : { SIGTERM, SIGINT, SIGHUP }) {
+        sigaction(signalNumber, &action, nullptr);
+    }
+}
+#endif
+
 static AppReturnCode run() {
     if (Settings::Manager::instance().get<bool>("mcp")) {
         return Mcp::McpServer::run();
@@ -58,7 +84,7 @@ static AppReturnCode run() {
 
 int main(int argc, char** argv) {
     #ifndef _WIN32
-    signal(SIGPIPE, SIG_IGN);
+    installSignalHandlers();
     #endif
     Timer timer;
     timer.start();

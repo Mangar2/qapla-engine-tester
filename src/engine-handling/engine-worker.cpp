@@ -79,7 +79,7 @@ void EngineWorker::asyncStartup(const OptionValues& optionValues) {
                 armHandshake(EngineEvent::Type::ReadyOk);
                 adapter.askForReady();
                 if (!waitForHandshake(ReadyTimeoutOption)) {
-                    throw std::runtime_error("Engine " + getEngineName() + " failed ready ok handshake after setoptions");
+                    throw std::runtime_error("Engine " + getEngineName() + " failed ready ok handshake at startup");
                 }
             }
             startupPromise_.set_value(); 

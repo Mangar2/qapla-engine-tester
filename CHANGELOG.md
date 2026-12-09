@@ -84,6 +84,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Engines no longer outlive a killed tester**: on macOS and Linux SIGTERM, SIGINT and SIGHUP end
+  every engine started before the tester ends by the signal, with the same exit code as before; on
+  Windows the engines are in a job object that ends them with the tester, also when it is killed.
+  An engine searching without a limit (pondering, infinite analysis) does not read its input and
+  kept running for hours.
+- **No 2 s wait at the end of a game after a bestmove without ponder move**: the engine got no
+  `go ponder` and is idle, yet the end of the game sent `stop` and waited for a bestmove until the
+  timeout. The `stop` still goes out, without waiting.
+- **The startup error says "failed ready ok handshake at startup"**: the ready request ends every
+  start, not only one with options.
 - **A castling right without its rook is dropped when a FEN is read**: `KQkq` with the rook on h1
   missing gave a castle that moved a rook that was not there; such a right is now left out, and
   the FEN is written without it. A castling field with a character other than a right, a rook
