@@ -523,6 +523,14 @@ TestResult runImmediateStopTest(const EngineConfig& engineConfig)
                     return {TestResultEntry("Immediate stop test", message, false)};
                 }
             }
+            // A legal bestmove is added to the game; a missing or illegal one is not.
+            if (computeTask->gameRecord().history().empty()) {
+                const auto message = std::format("No legal bestmove after immediate stop (attempt {} of {})",
+                    attempt, IMMEDIATE_STOP_ATTEMPTS);
+                Logger::reportLogger().logAligned("Testing immediate stop:", message);
+                checklist->logReport("correct-after-immediate-stop", false, message);
+                return {TestResultEntry("Immediate stop test", message, false)};
+            }
         }
 
         const auto message = std::format(

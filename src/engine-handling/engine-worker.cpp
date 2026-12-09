@@ -66,7 +66,7 @@ void EngineWorker::asyncStartup(const OptionValues& optionValues) {
             adapter.startProtocol();
             if (!waitForHandshake(ReadyTimeoutProtocolOk)) {
                 if (adapter.isProtocolOkRequired()) {
-                    throw std::runtime_error("Engine " + getEngineName() + " failed UCI handshake");
+                    throw std::runtime_error("Engine " + engineConfig_.getName() + " failed UCI handshake");
                 }
             }
             if (!options.empty()) {
@@ -79,15 +79,23 @@ void EngineWorker::asyncStartup(const OptionValues& optionValues) {
                 armHandshake(EngineEvent::Type::ReadyOk);
                 adapter.askForReady();
                 if (!waitForHandshake(ReadyTimeoutOption)) {
-                    throw std::runtime_error("Engine " + getEngineName() + " failed ready ok handshake at startup");
+                    throw std::runtime_error("Engine " + engineConfig_.getName() + " failed ready ok handshake at startup");
                 }
             }
-            startupPromise_.set_value(); 
-			workerState_ = WorkerState::running;
+            if (beforeRunningHookForTests_) {
+                beforeRunningHookForTests_(*this);
+            }
+            startupPromise_.set_value();
+            // Only a start still in progress becomes running. A stop() during the start has set
+            // stopped, and the read loop ends only on stopped or failure: overwriting it here
+            // would keep the read loop running after the engine is gone and block the join.
+            auto starting = WorkerState::starting;
+            workerState_.compare_exchange_strong(starting, WorkerState::running);
         }
         catch (...) {
-            workerState_ = WorkerState::failure;
-            startupPromise_.set_exception(std::current_exception()); 
+            auto starting = WorkerState::starting;
+            workerState_.compare_exchange_strong(starting, WorkerState::failure);
+            startupPromise_.set_exception(std::current_exception());
         }
         });
 }

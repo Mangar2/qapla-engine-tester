@@ -494,21 +494,21 @@ bool GameManager::adjudicateFailedEngineStart(
     if (whiteEngineFailed && blackEngineFailed) {
         adjudicatedRecord.setGameEnd(GameEndCause::Forfeit, GameResult::Draw);
         Logger::reportLogger().log(
-            std::format("Both engines failed to start for task {}, adjudicating as draw", taskId_), 
+            std::format("Both engines failed to start for task {}, adjudicating as draw", extendedTask.task.taskId), 
             TraceLevel::error);
     } else if (whiteEngineFailed) {
         adjudicatedRecord.setGameEnd(GameEndCause::Forfeit, 
             switchedSide ? GameResult::WhiteWins : GameResult::BlackWins);
         Logger::reportLogger().log(
             std::format("White engine {} failed to start for task {}, adjudicating as {} win", 
-                extendedTask.whiteConfig->getName(), taskId_, switchedSide ? "white" : "black"), 
+                extendedTask.whiteConfig->getName(), extendedTask.task.taskId, switchedSide ? "white" : "black"), 
             TraceLevel::error);
     } else {
         adjudicatedRecord.setGameEnd(GameEndCause::Forfeit, 
             switchedSide ? GameResult::BlackWins : GameResult::WhiteWins);
         Logger::reportLogger().log(
             std::format("Black engine {} failed to start for task {}, adjudicating as {} win", 
-                extendedTask.blackConfig->getName(), taskId_, switchedSide ? "black" : "white"  ), 
+                extendedTask.blackConfig->getName(), extendedTask.task.taskId, switchedSide ? "black" : "white"  ), 
             TraceLevel::error);
     }
     

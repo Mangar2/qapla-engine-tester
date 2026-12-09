@@ -866,22 +866,27 @@ EngineLine EngineProcess::readLineBlocking()
             continue;
         }
 #ifdef _WIN32
-        if (stdoutRead_ == nullptr || read) {
-            if (debugTrace_) {
-                std::cout << "[" << Timer::getCurrentTimeMs() << "] " << identifier_ 
-                          << " readLineBlocking: returning empty (no data)" << std::endl;
-            }
-            return EngineLine{.content = "", .complete = false, .timestampMs = Timer::getCurrentTimeMs()};
-        }
+        const bool pipeClosed = stdoutRead_ == nullptr;
 #else
-        if (stdoutRead_ < 0 || read) {
+        const bool pipeClosed = stdoutRead_ < 0;
+#endif
+        if (pipeClosed) {
+            // The handles are closed only once the engine has been terminated. Reported as
+            // "no data", a reader would ask again and again and never end.
+            if (debugTrace_) {
+                std::cout << "[" << Timer::getCurrentTimeMs() << "] " << identifier_ 
+                          << " readLineBlocking: pipe closed, engine terminated" << std::endl;
+            }
+            return EngineLine{.content = identifier_ + " pipe closed, engine terminated", .complete = true,
+                .timestampMs = Timer::getCurrentTimeMs(), .error = EngineLine::Error::EngineTerminated};
+        }
+        if (read) {
             if (debugTrace_) {
                 std::cout << "[" << Timer::getCurrentTimeMs() << "] " << identifier_ 
                           << " readLineBlocking: returning empty (no data)" << std::endl;
             }
             return EngineLine{.content = "", .complete = false, .timestampMs = Timer::getCurrentTimeMs()};
         }
-#endif
         reading_ = true;
         if (!terminating_)
         {

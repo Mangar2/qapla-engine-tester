@@ -63,6 +63,15 @@ public:
 	EngineWorker(const EngineWorker&) = delete;
 	EngineWorker& operator=(const EngineWorker&) = delete;
 
+	/**
+	 * @brief For tests only: called by every start after its last handshake, before the start
+	 * marks the worker running. Lets a test stop a worker in exactly that window, which is too
+	 * short to hit by timing. Empty outside tests; set it only while no engine is starting.
+	 */
+	static void setBeforeRunningHookForTests(std::function<void(EngineWorker&)> hook) {
+		beforeRunningHookForTests_ = std::move(hook);
+	}
+
 
 	const std::string& getIdentifier() const {
 		return identifier_;
@@ -379,6 +388,7 @@ private:
 	std::string identifier_;
 
 	std::atomic<WorkerState> workerState_ = WorkerState::notStarted;
+	static inline std::function<void(EngineWorker&)> beforeRunningHookForTests_;
 	std::atomic<bool> disconnected_ = false;
 
 	// Startup synchronization

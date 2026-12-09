@@ -94,6 +94,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timeout. The `stop` still goes out, without waiting.
 - **The startup error says "failed ready ok handshake at startup"**: the ready request ends every
   start, not only one with options.
+- **No hang after a tournament when an engine was stopped while starting**: the end of its start
+  set the stopped worker running again, so its read loop never ended and the tester waited for it
+  forever, one core fully busy. A start no longer overrides a stop, and a read loop also ends once
+  the engine's pipe is closed.
+- **A failed engine start names the engine and the task**: "Engine  failed UCI handshake" and
+  "failed to start for task ," had the name the engine never sent and the task the game manager
+  ran before; they now give the configured name and the task of the failed start.
+- **The immediate stop test fails on an illegal bestmove**: it only checked that a bestmove came.
 - **A castling right without its rook is dropped when a FEN is read**: `KQkq` with the rook on h1
   missing gave a castle that moved a rook that was not there; such a right is now left out, and
   the FEN is written without it. A castling field with a character other than a right, a rook

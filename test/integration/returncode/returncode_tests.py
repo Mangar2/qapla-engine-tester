@@ -24,10 +24,13 @@ _BASE = ("--concurrency=1 --enginesfile=test/integration/engines/engines.ini "
 # Proof that the engine really failed - without it both tests would also pass
 # with two healthy engines.
 _FAILURE_EVIDENCE = [
-    {"type": "stdout", "content": "failed UCI handshake"},
+    # Named after its configuration: the engine never told its own name.
+    {"type": "stdout", "content": "Engine diagnostic-engine-noinit failed UCI handshake"},
     {
+        # The task of the failed start, not the one the game manager ran before (none here).
         "type": "stdout",
-        "content": "engine diagnostic-engine-noinit failed to start",
+        "content": r"engine diagnostic-engine-noinit failed to start for task \d+,",
+        "isRegex": True,
     },
 ]
 

@@ -963,10 +963,9 @@ EngineEvent WinboardAdapter::readEvent() {
         return EngineEvent::createNoData(identifier_, engineLine.timestampMs);
     }
 
-    if (engineLine.error == EngineLine::Error::EngineTerminated && terminating_) {
-        return EngineEvent::createNoData(identifier_, engineLine.timestampMs);
-    }
-    if (engineLine.error == EngineLine::Error::EngineTerminated && !terminating_) {
+    // Also after a quit: the read loop ends only on this event or on a stopped worker, and it
+    // notes a disconnect after an intended stop as expected, not as an error.
+    if (engineLine.error == EngineLine::Error::EngineTerminated) {
         return EngineEvent::createEngineDisconnected(identifier_, engineLine.timestampMs, engineLine.content);
     }
 
