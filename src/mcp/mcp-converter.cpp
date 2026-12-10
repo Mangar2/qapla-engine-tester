@@ -19,77 +19,12 @@
  
 #include "mcp-converter.h"
 #include "../cli/settings-definitions.h"
+#include "../cli/settings-json.h"
 #include "../base-elements/app-error.h"
 #include <format>
 #include <cmath>
 
 namespace QaplaTester::Mcp {
-
-namespace {
-
-Settings::Value convertByType(const std::string& key, Settings::ValueType type, const Json::JsonValue& jsonVal) {
-    switch (type) {
-        case Settings::ValueType::String:
-        case Settings::ValueType::PathExists:
-        case Settings::ValueType::ValidateOutputPath:
-            if (!jsonVal.is_string()) {
-                throw AppError::makeInvalidParameters(std::format("Parameter '{}' expects a string value.", key));
-            }
-            return jsonVal.as_string();
-
-        case Settings::ValueType::Int:
-            if (!jsonVal.is_number()) {
-                throw AppError::makeInvalidParameters(std::format("Parameter '{}' expects an integer value.", key));
-            }
-            return static_cast<int>(jsonVal.as_number());
-
-        case Settings::ValueType::UInt:
-            if (!jsonVal.is_number()) {
-                throw AppError::makeInvalidParameters(std::format("Parameter '{}' expects an unsigned integer value.", key));
-            }
-            return static_cast<unsigned int>(jsonVal.as_number());
-
-        case Settings::ValueType::Float:
-             if (!jsonVal.is_number()) {
-                throw AppError::makeInvalidParameters(std::format("Parameter '{}' expects a number value.", key));
-            }
-            return jsonVal.as_number();
-
-        case Settings::ValueType::Bool:
-            if (!jsonVal.is_boolean()) {
-                throw AppError::makeInvalidParameters(std::format("Parameter '{}' expects a boolean value.", key));
-            }
-            return jsonVal.as_boolean();
-
-        default:
-            throw AppError::makeInvalidParameters(std::format("Unsupported type for parameter '{}'.", key));
-    }
-}
-
-std::string valueToString(const Settings::Value& val) {
-    if (std::holds_alternative<std::string>(val)) {
-        return std::get<std::string>(val);
-    }
-    if (std::holds_alternative<int>(val)) {
-        return std::to_string(std::get<int>(val));
-    }
-    if (std::holds_alternative<unsigned int>(val)) {
-        return std::to_string(std::get<unsigned int>(val));
-    }
-    if (std::holds_alternative<bool>(val)) {
-        return std::get<bool>(val) ? "true" : "false";
-    }
-    if (std::holds_alternative<double>(val)) {
-         double d = std::get<double>(val);
-         if (std::floor(d) == d) {
-             return std::to_string(static_cast<long long>(d));
-         }
-         return std::to_string(d);
-    }
-    return "";
-}
-
-} // namespace
 
 Settings::Value convertJsonToEngineSetting(const std::string& key, const Json::JsonValue& jsonVal) {
     // 1. Check strict schema definitions
@@ -97,7 +32,7 @@ Settings::Value convertJsonToEngineSetting(const std::string& key, const Json::J
     auto it = engineKeys.find(key);
 
     if (it != engineKeys.end()) {
-        return convertByType(key, it->second.type, jsonVal);
+        return Settings::jsonToSettingValue(key, it->second.type, jsonVal);
     }
 
     // 2. Handle dynamic options (e.g., option_Hash=128)
@@ -128,8 +63,8 @@ std::string validateAndToString(const std::string& key, const Json::JsonValue& j
     // Check global definitions first
     const auto& globalDefs = manager.getDefinitions();
     if (auto it = globalDefs.find(key); it != globalDefs.end()) {
-        auto val = convertByType(key, it->second.type, jsonVal);
-        return valueToString(val);
+        auto val = Settings::jsonToSettingValue(key, it->second.type, jsonVal);
+        return Settings::settingValueToString(val);
     }
 
     // Check groups
@@ -141,8 +76,8 @@ std::string validateAndToString(const std::string& key, const Json::JsonValue& j
         const auto& groupDefs = manager.getGroupDefinitions();
         if (auto gIt = groupDefs.find(groupName); gIt != groupDefs.end()) {
             if (auto pIt = gIt->second.keys.find(paramName); pIt != gIt->second.keys.end()) {
-                auto val = convertByType(key, pIt->second.type, jsonVal);
-                return valueToString(val);
+                auto val = Settings::jsonToSettingValue(key, pIt->second.type, jsonVal);
+                return Settings::settingValueToString(val);
             }
         }
     }

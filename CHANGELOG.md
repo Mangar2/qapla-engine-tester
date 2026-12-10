@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Settings as JSON for every interface**: a JSON interface names the setting groups and global
+  settings it offers; schema, conversion into sections, check against the definitions and the
+  report back all follow from `settings-definitions.cpp`. A key added there appears in every
+  interface that offers its group. The MCP server builds its schema with it (unchanged output);
+  the remote control of the GUI uses it to set every tournament setting.
 - **Chess960**: `--openings variant=chess960` plays every game as Chess960 (Fischer Random), for
   tournament, SPRT, SPSA and CLOP. Start positions are read with castling rights in Shredder-FEN
   (`HFhf`) or X-FEN (`KQkq`, a file for an inner rook), in any order. UCI engines that offer

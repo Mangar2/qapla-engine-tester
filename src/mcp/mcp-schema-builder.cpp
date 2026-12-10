@@ -19,6 +19,7 @@
 
 #include "mcp-schema-builder.h"
 #include "../cli/settings-definitions.h"
+#include "../cli/settings-json.h"
 #include "../base-elements/oss-tools.h"
 #include <format>
 
@@ -26,45 +27,19 @@ namespace QaplaTester::Mcp {
 
 namespace {
 
-    std::string formatDefaultValue(const std::optional<Settings::Value>& value) {
-        if (!value.has_value()) {
-            return "";
-        }
-        return std::visit([](auto&& arg) -> std::string {
-            using T = std::decay_t<decltype(arg)>;
-            if constexpr (std::is_same_v<T, std::string>) {
-                return arg.empty() ? "" : std::format("(Default: '{}')", arg);
-            } else if constexpr (std::is_same_v<T, bool>) {
-                return std::format("(Default: {})", arg ? "true" : "false");
-            } else {
-                return std::format("(Default: {})", arg);
-            }
-        }, *value);
+    Json::JsonValue createProperty(const std::string& type, const std::string& description) {
+        return Settings::schemaProperty(type, description, std::nullopt);
     }
 
-    Json::JsonValue createProperty(const std::string& type, const std::string& description, const std::string& defaultValStr = "") {
-        auto prop = Json::JsonValue::object();
-        prop["type"] = type;
-
-        std::string fullDesc = description;
-        if (!defaultValStr.empty()) {
-            if (!fullDesc.empty() && fullDesc.back() != ' ') {
-                fullDesc += " ";
-            }
-            fullDesc += defaultValStr;
-        }
-        prop["description"] = fullDesc;
-        return prop;
-    }
-
-    std::string getJsonType(Settings::ValueType type) {
-        switch (type) {
-            case Settings::ValueType::Bool: return "boolean";
-            case Settings::ValueType::Int:
-            case Settings::ValueType::UInt: return "integer";
-            case Settings::ValueType::Float: return "number";
-            default: return "string";
-        }
+    /**
+     * @brief Names the MCP tools leave out although their group is offered: the task file is
+     * chosen by the server, the CLI trace level is fixed while it serves.
+     */
+    const std::vector<std::string>& excludedGroupKeys() {
+        static const std::vector<std::string> excluded = {
+            "sprt_file", "tournament_file", "logging_trace"
+        };
+        return excluded;
     }
 }
 
@@ -94,17 +69,7 @@ Json::JsonValue McpSchemaBuilder::createInputSchema(const ToolInfo& info, const 
 }
 
 void McpSchemaBuilder::addParametersFromGroup(std::string_view groupName, Json::JsonValue& properties) {
-    const auto& groupDefs = Settings::Manager::instance().getGroupDefinitions();
-    const auto it = groupDefs.find(std::string(groupName));
-    if (it == groupDefs.end()) {
-        return;
-    }
-
-    if (!it->second.unique) {
-        addArrayGroupSchema(std::string(groupName), it->second, properties);
-    } else {
-        addSingleGroupSchema(std::string(groupName), it->second, properties);
-    }
+    Settings::addGroupSchema(std::string(groupName), properties, excludedGroupKeys());
 }
 
 void McpSchemaBuilder::addReadReportSchema(Json::JsonValue& properties, Json::JsonValue& required) {
@@ -145,7 +110,8 @@ void McpSchemaBuilder::addManageEnginesSchema(Json::JsonValue& properties, Json:
         }
 
         std::string desc = def.longDescription.empty() ? def.description : def.longDescription;
-        properties[std::format("engine_{}", key)] = createProperty(getJsonType(def.type), desc, formatDefaultValue(def.defaultValue));
+        properties[std::format("engine_{}", key)] = Settings::schemaProperty(
+            Settings::jsonSchemaType(def.type), desc, def.defaultValue);
     }
 
     properties["engine_copyName"] = createProperty("string",
@@ -194,50 +160,6 @@ void McpSchemaBuilder::addStandardTaskSchema(const ToolInfo& info, Json::JsonVal
     }
 }
 
-void McpSchemaBuilder::addArrayGroupSchema(const std::string& groupName, const Settings::GroupDefinition& def, Json::JsonValue& properties) {
-    auto arrayProp = Json::JsonValue::object();
-    arrayProp["type"] = "array";
-
-    auto items = Json::JsonValue::object();
-    items["type"] = "object";
-
-    auto& itemProperties = items["properties"] = Json::JsonValue::object();
-    for (const auto& [key, keyDef] : def.keys) {
-        if (keyDef.isHidden || key == "id" || key.find('[') != std::string::npos || key.find(']') != std::string::npos) {
-            continue;
-        }
-
-        std::string desc = keyDef.longDescription.empty() ? keyDef.description : keyDef.longDescription;
-        itemProperties[key] = createProperty(getJsonType(keyDef.type), desc, formatDefaultValue(keyDef.defaultValue));
-    }
-
-    arrayProp["items"] = std::move(items);
-    arrayProp["description"] = def.longDescription.empty() ? def.description : def.longDescription;
-
-    properties[groupName] = std::move(arrayProp);
-}
-
-void McpSchemaBuilder::addSingleGroupSchema(const std::string& groupName, const Settings::GroupDefinition& def, Json::JsonValue& properties) {
-    for (const auto& [key, keyDef] : def.keys) {
-        if (key == "file" && (groupName == "sprt" || groupName == "tournament")) {
-            continue;
-        }
-
-        if (groupName == "logging" && key == "trace") {
-            continue;
-        }
-
-        if (keyDef.isHidden || key == "id" || key.find('[') != std::string::npos || key.find(']') != std::string::npos) {
-            continue;
-        }
-
-        std::string paramName = std::format("{}_{}", groupName, key);
-        std::string desc = keyDef.longDescription.empty() ? keyDef.description : keyDef.longDescription;
-
-        properties[paramName] = createProperty(getJsonType(keyDef.type), desc, formatDefaultValue(keyDef.defaultValue));
-    }
-}
-
 void McpSchemaBuilder::addGlobalParameterSchema(const std::string& key, Json::JsonValue& properties) {
     const auto& globalDefs = Settings::Manager::instance().getDefinitions();
     const auto it = globalDefs.find(key);
@@ -255,7 +177,7 @@ void McpSchemaBuilder::addGlobalParameterSchema(const std::string& key, Json::Js
         }
     }
 
-    properties[key] = createProperty(getJsonType(def.type), desc, formatDefaultValue(def.defaultValue));
+    properties[key] = Settings::schemaProperty(Settings::jsonSchemaType(def.type), desc, def.defaultValue);
 }
 
 } // namespace QaplaTester::Mcp

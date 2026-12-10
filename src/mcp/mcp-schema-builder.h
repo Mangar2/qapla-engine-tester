@@ -49,8 +49,6 @@ public:
 
 private:
     static void addParametersFromGroup(std::string_view groupName, Json::JsonValue& properties);
-    static void addArrayGroupSchema(const std::string& groupName, const Settings::GroupDefinition& def, Json::JsonValue& properties);
-    static void addSingleGroupSchema(const std::string& groupName, const Settings::GroupDefinition& def, Json::JsonValue& properties);
     static void addGlobalParameterSchema(const std::string& key, Json::JsonValue& properties);
 
     // Specific tool helpers
