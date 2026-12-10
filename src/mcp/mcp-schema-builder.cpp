@@ -104,7 +104,7 @@ void McpSchemaBuilder::addManageEnginesSchema(Json::JsonValue& properties, Json:
     // Manually add engine parameters with engine_ prefix since the "engine" group is not unique
     const auto allEngineKeys = Settings::getEngineKeys();
     for (const auto& [key, def] : allEngineKeys) {
-        if (def.isHidden || key == "id" || key == "name" || key == "conf" ||
+        if (def.isInternal || key == "id" || key == "name" || key == "conf" ||
             key.find('[') != std::string::npos || key.find(']') != std::string::npos) {
             continue;
         }

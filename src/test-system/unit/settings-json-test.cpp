@@ -56,10 +56,10 @@ void registerSettingsOnce() {
 }
 
 /**
- * @brief Whether a key of a group is offered: neither hidden, nor the id, nor freely named.
+ * @brief Whether a key of a group is offered: neither internal, nor the id, nor freely named.
  */
 [[nodiscard]] bool isOfferedKey(const std::string& key, const Settings::ParameterDefinition& definition) {
-    return !definition.isHidden && key != "id" && key.find('[') == std::string::npos;
+    return !definition.isInternal && key != "id" && key.find('[') == std::string::npos;
 }
 
 /**
@@ -132,6 +132,15 @@ TEST_CASE("settings_json_schema_offers_every_key_of_the_scope", "[settings-json]
     }
     CHECK_FALSE(properties.contains("tournament_file"));
     CHECK_FALSE(properties.contains("tournament_append"));
+    // Hidden only keeps a key out of the help text; internal keeps it out of every interface.
+    CHECK(properties.contains("draw_active"));
+    CHECK(properties.contains("resign_active"));
+    const auto& engineKeys = properties.at("engine").at("items").at("properties");
+    CHECK(engineKeys.contains("whitepov"));
+    CHECK(engineKeys.contains("author"));
+    CHECK_FALSE(engineKeys.contains("selected"));
+    CHECK_FALSE(engineKeys.contains("originalname"));
+    CHECK_FALSE(engineKeys.contains("id"));
     CHECK(schema.at("patternProperties").contains("^each_option_.+$"));
     CHECK(properties.at("engine").at("items").at("patternProperties").contains("^option_.+$"));
     CHECK_FALSE(schema.at("additionalProperties").as_boolean());
@@ -193,11 +202,14 @@ TEST_CASE("settings_json_refuses_what_the_scope_does_not_offer", "[settings-json
     refused("pgnoutput_clock", JsonValue{1.0});
     refused("engine", JsonValue{"Qapla"});
 
-    auto engine = JsonValue::object();
-    engine["speed"] = JsonValue{"fast"};
-    auto engines = JsonValue::array();
-    engines.push_back(engine);
-    refused("engine", engines);
+    for (const auto* key : {"speed", "selected", "originalName"}) {
+        INFO(key);
+        auto engine = JsonValue::object();
+        engine[key] = JsonValue{"fast"};
+        auto engines = JsonValue::array();
+        engines.push_back(engine);
+        refused("engine", engines);
+    }
 }
 
 TEST_CASE("settings_json_parse_checks_against_the_definitions_without_touching_the_program", "[settings-json]") {

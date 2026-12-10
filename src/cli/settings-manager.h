@@ -67,7 +67,10 @@ namespace QaplaTester::Settings {
         std::optional<Value> defaultValue;   ///< Default value if parameter is not required
         ValueType type;                      ///< Expected value type for validation
         bool exclusive = false;              ///< True if parameter is mutually exclusive with others in the group        
-        bool isHidden = false;               ///< True if parameter should not be shown in help output    
+        bool isHidden = false;               ///< True if parameter should not be shown in help output; it can still be set
+        /// True if the program keeps the parameter for itself -- a key it writes for its own use, a
+        /// deprecated one. Settable from a file, but no interface (MCP, remote control) offers it.
+        bool isInternal = false;
     };
 
     /**

@@ -92,10 +92,11 @@ namespace {
     }
 
     /**
-     * @brief Whether a key is offered at all: neither hidden nor the section's "id".
+     * @brief Whether a key is offered at all: neither internal nor the section's "id". A hidden
+     * key is offered: hidden only keeps it out of the help text.
      */
     [[nodiscard]] bool isOffered(const ResolvedKey& resolved) {
-        return !resolved.definition->isHidden && resolved.key != "id";
+        return !resolved.definition->isInternal && resolved.key != "id";
     }
 
     [[nodiscard]] const GroupDefinition& groupDefinition(const std::string& groupName) {
@@ -371,7 +372,7 @@ void addGroupSchema(const std::string& groupName, Json::JsonValue& properties,
     const auto& group = it->second;
 
     const auto isLeftOut = [&](const std::string& key, const ParameterDefinition& definition) {
-        return definition.isHidden || key == "id" || key.find('[') != std::string::npos
+        return definition.isInternal || key == "id" || key.find('[') != std::string::npos
             || key.find(']') != std::string::npos || contains(excluded, groupName + "_" + key);
     };
 
@@ -433,7 +434,7 @@ Json::JsonValue createScopeSchema(const JsonScope& scope) {
 
         // Freely named keys: one pattern per "<prefix>.[name]" definition.
         for (const auto& [key, definition] : group.keys) {
-            if (!key.ends_with(NAME_PLACEHOLDER) || definition.isHidden) {
+            if (!key.ends_with(NAME_PLACEHOLDER) || definition.isInternal) {
                 continue;
             }
             const auto prefix = key.substr(0, key.size() - NAME_PLACEHOLDER.size() - 1);
