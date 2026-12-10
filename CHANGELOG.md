@@ -84,6 +84,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **One `ucinewgame` before the first game of a pairing**: the engines got it twice, once when they
+  were handed to the game and once when the game started. Engines that clear a large hash on
+  `ucinewgame` lost that time once per pairing.
 - **Engines no longer outlive a killed tester**: on macOS and Linux SIGTERM, SIGINT and SIGHUP end
   every engine started before the tester ends by the signal, with the same exit code as before; on
   Windows the engines are in a job object that ends them with the tester, also when it is killed.

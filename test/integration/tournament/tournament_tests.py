@@ -19,6 +19,37 @@ def get_tests() -> List[Dict[str, Any]]:
     """Return list of tournament tests."""
     return [
         {
+            "name": "tournament-one-new-game-per-game",
+            "description": "Every game, the first of a pairing too, starts with one ucinewgame per engine",
+            # Two games of one pairing: the engines are started for the first game and play the
+            # second one as well. Each engine has its own log file.
+            "args": f"--concurrency=1 {_ENGINES} {_OPENINGS} --each tc=0.2+0.01 trace=all "
+                    "--engine conf='Qapla 0.4.0' --engine conf='Qapla 0.3.2' "
+                    "--tournament type=gauntlet games=2 rounds=1 "
+                    "--logging engine=true mode=each path=test/integration/log/tournament/newgame",
+            "log_path": "test/integration/log/tournament/newgame",
+            "validators": [
+                {"type": "exitCode", "expected": 0},
+                {
+                    # One ucinewgame for each of the two games, each followed by its position.
+                    "type": "logFiles",
+                    "path": "",
+                    "pattern": "engine-*.log",
+                    "count": 2,
+                    "content": r"(?s)ucinewgame.*?position (?:startpos|fen).*?ucinewgame.*?position (?:startpos|fen)",
+                },
+                {
+                    # No game started twice: between two ucinewgame there is always a position.
+                    "type": "logFiles",
+                    "path": "",
+                    "pattern": "engine-*.log",
+                    "count": 2,
+                    "content": r"\A(?![\s\S]*ucinewgame(?:(?!position (?:startpos|fen))[\s\S])*ucinewgame)",
+                },
+            ],
+            "cleanup": "test/integration/log/tournament/newgame",
+        },
+        {
             "name": "tournament-basic",
             "description": "Basic tournament gauntlet test",
             "args": "--settingsfile=test/integration/tournament/test-tournament-file.ini",

@@ -46,6 +46,11 @@ public:
 
     /**
      * @brief Initializes all players using the provided engine list.
+     *
+     * Does not start a game: the engines get their "ucinewgame" from newGame(), which the caller
+     * runs before the first search. A game manager does so for every game it starts, so a call
+     * here as well sent the first game of each pairing two of them.
+     *
      * @param engines A list of engine instances.
      * @param rapid If true, no checklist logging is performed.
      */

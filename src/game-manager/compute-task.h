@@ -51,13 +51,19 @@ public:
     };
 
     /**
-     * @brief Initializes engines
+     * @brief Initializes engines and starts a new game with them.
+     *
+     * The new game is part of it, unlike GameContext::initPlayers(): engines given to a compute
+     * task are used at once - the board of the GUI searches its current position, and some engine
+     * tests search without starting a game of their own.
+     *
      * @param engines A vector of unique pointers to EngineWorker instances.
      */
     void initEngines(std::vector<std::unique_ptr<EngineWorker>> engines)
     {
         stop();
         gameContext_.initPlayers(std::move(engines));
+        gameContext_.newGame();
     }
 
     /**

@@ -101,7 +101,6 @@ void GameContext::initPlayers(std::vector<std::unique_ptr<EngineWorker>> engines
         setCurrentPosition();
         updateEngineNames();
     }
-    newGame();
 }
 
 void GameContext::ensureStarted()
