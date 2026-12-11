@@ -121,7 +121,9 @@ std::vector<QaplaBasics::Move> GameState::getLegalMoves() {
 
 bool GameState::isThreefoldRepetition() const {
 	const uint32_t reversiblePlies = position_.getHalfmovesWithoutPawnMoveOrCapture();
-	uint32_t positionsToCheck = std::min(reversiblePlies, static_cast<uint32_t>(hashList_.size()));
+	// The position right after the last pawn move or capture lies reversiblePlies plies back,
+	// at hashList_[size - (reversiblePlies + 1)]; it counts as an occurrence too.
+	uint32_t positionsToCheck = std::min(reversiblePlies + 1, static_cast<uint32_t>(hashList_.size()));
 	if (positionsToCheck < 4) {
 		return false;
 	}

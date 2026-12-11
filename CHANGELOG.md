@@ -92,6 +92,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Drawn positions are recognised as draws**: Bare kings were not a draw by insufficient material,
+  and a threefold repetition was missed when its first occurrence was the position right after the
+  last pawn move or capture -- the repetition check looked one ply short. Such games went on, and
+  an engine that answers a drawn position with no move (Halogen 11 sends `bestmove a1a1`) lost
+  them by an illegal move: 45 of 900 games against Halogen in one tournament, scored as wins
+  instead of draws. A bishop each on squares of the same colour was not recognised as a draw
+  either: the colour comparison mixed up the precedence of `==` and `!=`.
+
 - **One `ucinewgame` before the first game of a pairing**: the engines got it twice, once when they
   were handed to the game and once when the game started. Engines that clear a large hash on
   `ucinewgame` lost that time once per pairing.

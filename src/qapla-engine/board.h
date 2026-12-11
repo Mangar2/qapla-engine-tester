@@ -151,8 +151,9 @@ namespace QaplaBasics {
 		 */
 		[[nodiscard]] auto drawDueToMissingMaterial() const {
 			static const bitBoard_t WHITE_FIELDS = 0x55AA55AA55AA55AA;
-			const bool sameBishopColor = ((bitBoardsPiece[WHITE_BISHOP] & WHITE_FIELDS) != 0 
-				== (bitBoardsPiece[BLACK_BISHOP] & WHITE_FIELDS) != 0);
+			const bool whiteBishopOnWhiteField = (bitBoardsPiece[WHITE_BISHOP] & WHITE_FIELDS) != 0;
+			const bool blackBishopOnWhiteField = (bitBoardsPiece[BLACK_BISHOP] & WHITE_FIELDS) != 0;
+			const bool sameBishopColor = whiteBishopOnWhiteField == blackBishopOnWhiteField;
 			return _pieceSignature.drawDueToMissingMaterial(sameBishopColor);
 		}
 

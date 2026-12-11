@@ -254,7 +254,8 @@ namespace QaplaBasics
 			constexpr auto whiteBishop = static_cast<pieceSignature_t>(Signature::BISHOP);
 			constexpr auto whiteKnight = static_cast<pieceSignature_t>(Signature::KNIGHT);
 
-			return _signature == whiteBishop
+			return _signature == 0
+				|| _signature == whiteBishop
 				|| _signature == whiteKnight
 				|| _signature == blackBishop
 				|| _signature == blackKnight
