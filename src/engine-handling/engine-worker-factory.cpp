@@ -21,8 +21,11 @@
 #include "uci-adapter.h"
 #include "winboard-adapter.h"
 #include "engine-config-manager.h"
+#include "engine-process.h"
 
 #include "../engine-tester/engine-report.h"
+
+#include <format>
 
 constexpr int DEFAULT_MAX_PARALLEL_STARTS = 2;    ///> Default max parallel engine starts
 constexpr int ENGINE_START_RETRY = 3;             ///> Number of retries for engine start
@@ -175,6 +178,15 @@ void EngineWorkerFactory::waitUntilAllEnginesStarted(std::vector<std::future<voi
         }
         index++;
     }
+}
+
+std::optional<std::string> EngineWorkerFactory::findUnstartableEngine(const std::vector<EngineConfig>& configs) {
+    for (const auto& config : configs) {
+        if (auto problem = EngineProcess::executableProblem(config.getCmd())) {
+            return std::format("Engine \"{}\" cannot be started. {}", config.getName(), *problem);
+        }
+    }
+    return std::nullopt;
 }
 
 EngineList EngineWorkerFactory::createEngines(const EngineConfig& config, std::size_t count) {

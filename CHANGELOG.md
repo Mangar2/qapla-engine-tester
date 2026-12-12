@@ -155,6 +155,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An EPD position not analysed yet stays to be analysed after saving and loading**: it was
   written like an analysed one without a move and read back as analysed, so a run continued after
   a restart never searched it. It is written as `?`, having no result.
+- **An engine that cannot be started loses its games**: if the first engine of a pairing could not
+  be started - its executable deleted after it was configured, say - the second was not started
+  either, both counted as failed, and every game was scored a draw: a tournament against a missing
+  engine ended at 50%. Each engine is now started on its own, and the one that is there wins every
+  game by forfeit. `EngineWorkerFactory::findUnstartableEngine()` tells before a run which engine
+  cannot be started and why, in the words the start itself would use.
 - **`--openings plies=N` plays N plies of the opening**: it played one less - `plies=8` left the
   engines the eighth ply - and `plies=0` played the whole opening instead of none. The count was
   turned into the index of the last ply on reading, while it is used as a count. Tournament files

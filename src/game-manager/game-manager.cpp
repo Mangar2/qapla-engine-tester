@@ -45,6 +45,25 @@
 
 namespace QaplaTester {
 
+namespace {
+
+/**
+ * Starts one engine of the given configuration. An engine that cannot be started - its
+ * executable is missing, say - comes back as an empty list, not as an exception.
+ */
+EngineList createEnginesOrNone(const EngineConfig& config) {
+    try {
+        return EngineWorkerFactory::createEngines(config, 1);
+    }
+    catch (const std::exception& e) {
+        Logger::reportLogger().log(std::format("Could not create engine {}: {}", config.getName(), e.what()),
+            TraceLevel::error);
+    }
+    return {};
+}
+
+} // namespace
+
 GameManager::GameManager(GameManagerPool* pool)
     : taskProvider_(nullptr), pool_(pool)
 {
@@ -645,15 +664,10 @@ std::optional<GameTask> GameManager::assignNewProviderAndTask() {
         }
 
         if (extendedTask->whiteConfig && extendedTask->blackConfig) {
-            QaplaTester::EngineList whiteEngines;
-            QaplaTester::EngineList blackEngines;
-            try {
-                whiteEngines = EngineWorkerFactory::createEngines(*extendedTask->whiteConfig, 1);
-                blackEngines = EngineWorkerFactory::createEngines(*extendedTask->blackConfig, 1);
-            }
-            catch (const std::exception& e) {
-                Logger::reportLogger().log("Could not create engines: " + std::string(e.what()), TraceLevel::error);
-            }
+            // Each engine is started on its own: if one cannot be created, the other still has
+            // to be, or both would count as failed and the game would be scored as a draw.
+            QaplaTester::EngineList whiteEngines = createEnginesOrNone(*extendedTask->whiteConfig);
+            QaplaTester::EngineList blackEngines = createEnginesOrNone(*extendedTask->blackConfig);
 
             if (adjudicateFailedEngineStart(*extendedTask, whiteEngines, blackEngines))
             {
@@ -663,13 +677,7 @@ std::optional<GameTask> GameManager::assignNewProviderAndTask() {
             initEngines(std::move(whiteEngines.front()), std::move(blackEngines.front()));
         }
         else if (extendedTask->whiteConfig) {
-            QaplaTester::EngineList engines;
-            try {
-                engines = EngineWorkerFactory::createEngines(*extendedTask->whiteConfig, 1);
-            }
-            catch (const std::exception& e) {
-                Logger::reportLogger().log("Could not create engine: " + std::string(e.what()), TraceLevel::error);
-            }
+            QaplaTester::EngineList engines = createEnginesOrNone(*extendedTask->whiteConfig);
 
             if (adjudicateFailedEngineStart(*extendedTask, engines, {}))
             {

@@ -171,6 +171,26 @@ def get_tests() -> List[Dict[str, Any]]:
             "cleanup": "test/integration/log/tournament/roundrobin",
         },
         {
+            "name": "tournament-unstartable-engine-forfeits",
+            "description": "An engine that cannot be started loses every game by forfeit, its opponent wins them all",
+            # The engine that cannot start is given first on purpose: its start used to throw
+            # before the second engine was created, both counted as failed, and every game was
+            # scored as a draw. A directory as cmd passes the command line check for an existing
+            # path but cannot be started, just like an executable deleted after configuring it.
+            "args": f"--concurrency=2 {_ENGINES} --tournament type=gauntlet games=4 {_OPENINGS} "
+                    "--each tc=0.1+0.01 trace=none "
+                    "--engine name=Unstartable cmd=test/integration proto=uci "
+                    "--engine conf='Qapla 0.3.2' "
+                    "--logging engine=false path=test/integration/log/tournament/unstartable",
+            "log_path": "test/integration/log/tournament/unstartable",
+            "validators": [
+                {"type": "exitCode", "expected": 0},
+                {"type": "stdout", "content": r"Qapla 0\.3\.2\s+\|[^\n]*\|\s*4\s+\|\s*100\.00%", "isRegex": True},
+                {"type": "stdout", "content": r"Unstartable\s+\|[^\n]*\|\s*4\s+\|\s*0\.00%", "isRegex": True},
+            ],
+            "cleanup": "test/integration/log/tournament/unstartable",
+        },
+        {
             "name": "tournament-continuation",
             "description": "Tournament resumed from an existing .qtour - round 1 is skipped, round 2 is played",
             "args": "--concurrency=2 --logging engine=false path=test/integration/log/tournament/continue "

@@ -219,27 +219,34 @@ struct EngineProcess::Win32IoData {
 };
 #endif
 
+std::optional<std::string> EngineProcess::executableProblem(const std::filesystem::path& executablePath) {
+    std::string pathStr = executablePath.string();
+    if (!std::filesystem::exists(executablePath))
+    {
+        std::string hint;
+        if (pathStr.size() >= 2 &&
+            ((pathStr.front() == '"' && pathStr.back() == '"') ||
+             (pathStr.front() == '\'' && pathStr.back() == '\'')))
+        {
+            hint = "The path appears to have quotes at the beginning and end. Please remove them.";
+        }
+        return "Engine executable not found: " + pathStr + (hint.empty() ? "" : "\nHint: " + hint);
+    }
+    if (!std::filesystem::is_regular_file(executablePath))
+    {
+        return "Engine path is not a regular file: " + pathStr;
+    }
+    return std::nullopt;
+}
+
 EngineProcess::EngineProcess(const EngineStartupParams& params)
     : executablePath_(params.executablePath), 
       workingDirectory_(params.workingDirectory), 
       executableArguments_(params.executableArguments),
       identifier_(params.identifierStr)
 {
-    if (!std::filesystem::exists(params.executablePath))
-    {
-        std::string pathStr = params.executablePath.string();
-        std::string hint;
-        if ((pathStr.front() == '"' && pathStr.back() == '"') || 
-            (pathStr.front() == '\'' && pathStr.back() == '\''))
-        {
-            hint = "The path appears to have quotes at the beginning and end. Please remove them.";
-        }
-        throw AppError::makeInvalidParameters("Engine executable not found: " + pathStr + 
-            (hint.empty() ? "" : "\nHint: " + hint));
-    }
-    if (!std::filesystem::is_regular_file(params.executablePath))
-    {
-        throw std::runtime_error("Engine path is not a regular file: " + params.executablePath.string());
+    if (auto problem = executableProblem(params.executablePath)) {
+        throw AppError::makeInvalidParameters(*problem);
     }
     if (!params.workingDirectory.empty() && !std::filesystem::exists(params.workingDirectory))
     {

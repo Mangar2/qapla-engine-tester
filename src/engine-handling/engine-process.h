@@ -25,6 +25,7 @@
 #include <deque>
 #include <array>
 #include <atomic>
+#include <optional>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -68,6 +69,13 @@ public:
      * @throws std::runtime_error if the process cannot be started.
      */
     explicit EngineProcess(const EngineStartupParams& params);
+
+    /**
+     * @brief Tells why an engine could not be started from this path, without starting it.
+     * @param executablePath Path to the engine executable.
+     * @return The reason, as the constructor would throw it, or nothing if the path is usable.
+     */
+    static std::optional<std::string> executableProblem(const std::filesystem::path& executablePath);
 
     /**
      * @brief Destructor ensures the process is safely terminated.

@@ -22,6 +22,8 @@
 #include "engine-config-manager.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <atomic>
 
 
@@ -90,6 +92,13 @@ public:
 	 * @return A vector of unique pointers to EngineWorker instances.
 	 */
 	static EngineList createEngines(const std::vector<EngineConfig>& configs, bool noWait = false);
+
+	/**
+	 * @brief Finds the first engine whose executable cannot be started, without starting any.
+	 * @param configs Engine configurations to check.
+	 * @return Which engine it is and why, or nothing if every executable is usable.
+	 */
+	static std::optional<std::string> findUnstartableEngine(const std::vector<EngineConfig>& configs);
 
 	/**
 	 * @brief Sets whether to operate in rapid mode, e.g. suppressing info lines from engines.
