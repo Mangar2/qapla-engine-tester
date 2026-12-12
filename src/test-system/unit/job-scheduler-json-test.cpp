@@ -11,7 +11,7 @@ using QaplaTester::Mcp::QueueJobType;
 // it — this exercises queueStatusJson()'s JSON shape without any threading.
 TEST_CASE("job_scheduler_queue_status_json_reports_queued_job_shape", "[json-migration][job-scheduler]") {
     auto& scheduler = JobScheduler::instance();
-    scheduler.clearQueuedJobs();
+    static_cast<void>(scheduler.clearQueuedJobs()); // start from an empty queue
 
     QueueJob job;
     job.jobType = QueueJobType::Sprt;
@@ -44,15 +44,15 @@ TEST_CASE("job_scheduler_queue_status_json_reports_queued_job_shape", "[json-mig
 
 TEST_CASE("job_scheduler_finished_results_json_reports_count_and_results_shape", "[json-migration][job-scheduler]") {
     auto& scheduler = JobScheduler::instance();
-    scheduler.clearQueuedJobs();
-    scheduler.clearFinishedResults();
+    static_cast<void>(scheduler.clearQueuedJobs()); // start from an empty queue
+    static_cast<void>(scheduler.clearFinishedResults());
 
     QueueJob job;
     job.jobType = QueueJobType::Test;
     job.toolName = "test";
     job.jobIntent = "unit-test-intent";
-    scheduler.enqueue(std::move(job));
-    scheduler.clearQueuedJobs(); // moves the queued job into finishedJobs_ as canceled
+    static_cast<void>(scheduler.enqueue(std::move(job)));
+    CHECK(scheduler.clearQueuedJobs() == 1U); // moves the queued job into finishedJobs_ as canceled
 
     const auto results = scheduler.finishedResultsJson();
     REQUIRE(results.is_object());
@@ -60,5 +60,5 @@ TEST_CASE("job_scheduler_finished_results_json_reports_count_and_results_shape",
     REQUIRE(results.at("results").is_array());
     CHECK(results.at("results").at(0U).at("state").as_string() == "canceled");
 
-    scheduler.clearFinishedResults();
+    static_cast<void>(scheduler.clearFinishedResults());
 }
