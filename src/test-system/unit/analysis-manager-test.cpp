@@ -14,6 +14,7 @@
 #include "../../base-elements/time-control.h"
 #include "../../engine-handling/engine-config.h"
 #include "../../game-manager/game-state.h"
+#include "../../opening/pgn-io.h"
 
 #include <filesystem>
 #include <fstream>
@@ -260,4 +261,33 @@ TEST_CASE("Without book=skip every move is searched", "[unit][analysis]") {
     const auto second = manager.nextTask();
     REQUIRE(second);
     CHECK(second->replayFrom == 0);
+}
+
+TEST_CASE("Games handed in with book skipped start at their first evaluated move",
+    "[unit][analysis]") {
+    // nextTask() clears the evaluations, so the games are read from the file once more.
+    const TempPgn file("qapla-analysis-handed-book-test.pgn", kBookGames);
+    PgnIO::LoadParams params;
+    params.filePath = file.path;
+    params.loadComments = true;
+    params.skipEmptyGames = true;
+    PgnGameReader reader(params);
+    std::vector<GameRecord> games;
+    while (auto game = reader.next()) {
+        games.push_back(*game);
+    }
+    REQUIRE(games.size() == 2);
+
+    AnalysisManager manager;
+    // The game without any evaluation is book throughout and is left out.
+    REQUIRE(manager.initialize(games, AnalysisDirection::Backward, true) == 1);
+    manager.startRun(movetimeEngine("Engine", "movetime(ms):50"));
+    const auto task = manager.nextTask();
+    REQUIRE(task);
+    CHECK(task->gameRecord.getWhiteEngineName() == "Book");
+    CHECK(task->replayFrom == 2);
+    CHECK_FALSE(manager.nextTask());
+
+    AnalysisManager everything;
+    REQUIRE(everything.initialize(games, AnalysisDirection::Backward) == 2);
 }

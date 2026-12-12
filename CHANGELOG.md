@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   searched. The book moves are written out without an evaluation, as they were read; a game without
   any evaluation is left out and counted in the report. `book=analyse`, the default, searches every
   move as before.
+  A caller that hands in games it has loaded itself, as the GUI does, skips the book the same way
+  with `AnalysisManager::initialize(games, direction, skipBook)`.
 - **`--bookeval version=2`, the default: a node carries the position after its move**, the one it
   stands for, as the counts of a book trained with games do: every node and the start position are
   searched, a node carries the score from the side that played its move (`qapla-search-score-v2`),

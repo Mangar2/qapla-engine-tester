@@ -95,9 +95,13 @@ public:
      *
      * @param games The games to analyse.
      * @param direction Direction to recompute in.
+     * @param skipBook Leaves the opening book unsearched, as AnalysisConfig::skipBook does: the
+     *        moves before the first evaluated one are not searched, and a game without any
+     *        evaluation is left out.
      * @return The number of games that can be analysed.
      */
-    size_t initialize(std::vector<GameRecord> games, AnalysisDirection direction);
+    size_t initialize(std::vector<GameRecord> games, AnalysisDirection direction,
+        bool skipBook = false);
 
     /**
      * @brief Chooses where the analysed games are written.
@@ -182,10 +186,11 @@ private:
      * @brief Prepares the games and makes them the ones this run analyses.
      * @param games The games as they were read or handed in.
      * @param direction Direction to recompute in.
+     * @param skipBook Leaves the moves before the first evaluated one unsearched.
      * @param source Named in the warning about a game that had to be left out.
      * @return The number of games that can be analysed.
      */
-    size_t adoptGames(std::vector<GameRecord> games, AnalysisDirection direction,
+    size_t adoptGames(std::vector<GameRecord> games, AnalysisDirection direction, bool skipBook,
         const std::string& source);
 
     /**

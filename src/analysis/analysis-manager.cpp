@@ -169,18 +169,19 @@ size_t AnalysisManager::initialize(const AnalysisConfig& config) {
     return gameCount_;
 }
 
-size_t AnalysisManager::initialize(std::vector<GameRecord> games, AnalysisDirection direction) {
-    return adoptGames(std::move(games), direction, "the games handed in");
+size_t AnalysisManager::initialize(std::vector<GameRecord> games, AnalysisDirection direction,
+    bool skipBook) {
+    return adoptGames(std::move(games), direction, skipBook, "the games handed in");
 }
 
 size_t AnalysisManager::adoptGames(std::vector<GameRecord> games, AnalysisDirection direction,
-    const std::string& source) {
+    bool skipBook, const std::string& source) {
     direction_ = direction;
 
     std::scoped_lock lock(mutex_);
     pgnFile_.clear();
     maxGames_ = 0;
-    skipBook_ = false;
+    skipBook_ = skipBook;
     unevaluatedCount_ = 0;
     reader_.reset();
     games_.clear();
@@ -191,7 +192,18 @@ size_t AnalysisManager::adoptGames(std::vector<GameRecord> games, AnalysisDirect
             logLeftOut(i + 1, source);
             continue;
         }
+        // A game with no evaluation at all is book from its first move to its last.
+        if (skipBook_ && !firstEvaluatedMove(*game)) {
+            ++unevaluatedCount_;
+            continue;
+        }
         games_.push_back(std::move(*game));
+    }
+    if (unevaluatedCount_ != 0) {
+        Logger::reportLogger().log(
+            std::format("{} of {} carry no evaluation, they are left out as book",
+                unevaluatedCount_, source),
+            TraceLevel::warning);
     }
     gameCount_ = games_.size();
     return gameCount_;
