@@ -232,6 +232,16 @@ namespace {
     return table;
 }
 
+[[nodiscard]] std::string toString(CLOPRelevance relevance) {
+    switch (relevance) {
+        case CLOPRelevance::TooFewSamples: return "too few samples";
+        case CLOPRelevance::NotDetectable: return "not detectable";
+        case CLOPRelevance::Likely: return "likely relevant";
+        case CLOPRelevance::Relevant: return "relevant";
+    }
+    return "";
+}
+
 [[nodiscard]] std::vector<CLOPModelSample> toModelSamples(const std::vector<CLOPSample>& samples) {
     std::vector<CLOPModelSample> modelSamples;
     modelSamples.reserve(samples.size());
@@ -289,6 +299,7 @@ void CLOPOptimizer::createCLOP(const std::vector<EngineConfig>& engines, const C
     model_ = std::make_unique<CLOPModel>(config_);
     rng_.seed(config.openingsSeed);
 
+    relevance_.assign(config.parameters.size(), CLOPRelevance::TooFewSamples);
     estimatedParameters_.clear();
     estimatedParameters_.reserve(config.parameters.size());
     for (const auto& parameter : config.parameters) {
@@ -497,6 +508,7 @@ void CLOPOptimizer::computeRecomputeSnapshot(RecomputeSnapshot& snapshot) {
     snapshot.weightDensity = model_->updateDesignWeights(modelSamples);
     applyModelWeights(modelSamples, snapshot.modelSnapshot);
     snapshot.nextEstimatedParameters = model_->computeEstimatedOptimum(modelSamples);
+    snapshot.nextRelevance = model_->computeRelevance(modelSamples);
     snapshot.diagnosticsTable = buildDiagnosticsTable(
         snapshot.modelSnapshot,
         snapshot.previousEstimatedParameters,
@@ -521,6 +533,7 @@ void CLOPOptimizer::commitRecomputeSnapshot(
     std::scoped_lock lock(stateMutex_);
     samples_ = snapshot.modelSnapshot;
     estimatedParameters_ = snapshot.nextEstimatedParameters;
+    relevance_ = snapshot.nextRelevance;
     weightDensity_ = snapshot.weightDensity;
     ++modelGeneration_;
     recomputeRunning_ = false;
@@ -714,8 +727,8 @@ TableData CLOPOptimizer::getStatusTable() const {
     std::scoped_lock lock(stateMutex_);
 
     TableData table;
-    table.columnWidths = { 24, 12, 12, 14 };
-    table.headers = { "Parameter", "Estimated", "Min", "Max" };
+    table.columnWidths = { 24, 12, 12, 14, 15 };
+    table.headers = { "Parameter", "Estimated", "Min", "Max", "Relevance" };
 
     for (size_t index = 0; index < config_.parameters.size(); ++index) {
         const auto& parameter = config_.parameters[index];
@@ -723,7 +736,8 @@ TableData CLOPOptimizer::getStatusTable() const {
             parameter.name,
             estimatedParameters_[index],
             parameter.minValue,
-            parameter.maxValue
+            parameter.maxValue,
+            toString(relevance_[index])
         });
     }
 

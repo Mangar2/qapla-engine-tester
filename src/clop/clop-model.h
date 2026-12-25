@@ -89,6 +89,19 @@ public:
     [[nodiscard]] std::vector<double> computeEstimatedOptimum(const std::vector<CLOPModelSample>& samples) const;
 
     /**
+     * @brief Tests for every parameter whether the outcomes depend on it.
+     *
+     * Tests all terms of the quadratic model containing the parameter together: linear, squared
+     * and its products with every other parameter. An influence that shows only in the interplay
+     * with others counts, so the parameters need not be independent. All samples count equally:
+     * the design weights follow the outcomes and would make parameters without any influence look
+     * relevant. Reads the samples only, the optimization does not depend on it.
+     * @param samples Model samples.
+     * @return One relevance per parameter, in the order of the configuration.
+     */
+    [[nodiscard]] std::vector<CLOPRelevance> computeRelevance(const std::vector<CLOPModelSample>& samples) const;
+
+    /**
      * @brief Computes data-driven signal evidence by cross-validated model-vs-noise comparison.
      * @param samples Weighted model samples.
      * @param testConfig Signal test configuration from CLOPConfig.

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **CLOP shows which parameters matter**: the status table has a column `Relevance` - relevant, likely
+  relevant or not detectable. It tests whether the results depend on a parameter at all, alone or in
+  its interplay with the others; the optimization itself is unchanged.
 - **Settings as JSON for every interface**: a JSON interface names the setting groups and global
   settings it offers; schema, conversion into sections, check against the definitions and the
   report back all follow from `settings-definitions.cpp`. A key added there appears in every

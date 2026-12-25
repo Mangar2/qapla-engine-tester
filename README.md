@@ -717,6 +717,21 @@ Define the optimizer with `--clop` and each tuned parameter with `--clopvalue` (
   --clopvalue name="KingSafety" min=50 max=300
 ```
 
+### Which parameters matter
+
+The status table names the relevance of every parameter: whether the results depend on it at all, alone or in its interplay with the other parameters. The parameters need not be independent of each other.
+
+| Relevance | Meaning |
+|-----------|---------|
+| `relevant` | The results depend on the parameter (error probability about 1 %) |
+| `likely relevant` | Probably so (error probability about 5 %) |
+| `not detectable` | No influence found within min/max: there is none, or it is too weak for the samples played. The estimated value may be random |
+| `too few samples` | No statement yet: it takes 10 samples per term of the model and at least 100, e.g. 360 samples for 7 parameters |
+
+- Even parameters of medium influence often need several thousand samples to be detected.
+- The statement holds for the given range. An important parameter tested in a narrow range can be `not detectable`.
+- Parameters that can replace each other completely (only their sum matters) are both `relevant`, although their single values are arbitrary. Keep one of them fixed.
+
 ---
 
 ## 🧾 Tournament and SPRT Result Files

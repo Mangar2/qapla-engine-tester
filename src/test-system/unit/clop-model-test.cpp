@@ -364,3 +364,70 @@ TEST_CASE("CLOP iterative loop converges in 2D correlated landscape", "[clop][mo
     const double midpointWinRate = correlatedFunction(0.0, 0.0);
     REQUIRE(estimatedWinRate > midpointWinRate);
 }
+
+namespace {
+
+/**
+ * @brief Plays samples of four games against a landscape where x and y matter and depend on each
+ *        other, "idle" has no influence and "fixed" has no range.
+ */
+std::vector<CLOPModelSample> playInterdependentSamples(const CLOPModel& model, int count, uint32_t seed) {
+    std::mt19937 rng(seed);
+    std::uniform_real_distribution<double> position(-1.0, 1.0);
+    std::uniform_real_distribution<double> chance(0.0, 1.0);
+    std::vector<CLOPModelSample> samples;
+    for (int index = 0; index < count; ++index) {
+        CLOPModelSample sample;
+        sample.normalizedValues = { position(rng), position(rng), position(rng), 0.0 };
+        sample.values = model.denormalizeValues(sample.normalizedValues);
+        const double x = sample.normalizedValues[0] - 0.2;
+        const double y = sample.normalizedValues[1] + 0.3;
+        const double winProbability = 0.5 - 0.1 * (x * x + y * y + x * y);
+        int wins = 0;
+        for (int game = 0; game < 4; ++game) {
+            wins += chance(rng) < winProbability ? 1 : 0;
+        }
+        sample.outcome = wins / 4.0;
+        sample.observationWeight = 4.0;
+        samples.push_back(std::move(sample));
+    }
+    return samples;
+}
+
+} // namespace
+
+TEST_CASE("CLOP relevance separates interdependent parameters from one without influence", "[clop][model][relevance]") {
+    CLOPConfig config;
+    config.parameters = { {"x", 0.0, 100.0}, {"y", -50.0, 50.0}, {"idle", 0.0, 10.0}, {"fixed", 5.0, 5.0} };
+    const CLOPModel model(config);
+
+    int idleReported = 0;
+    constexpr int runs = 20;
+    for (int run = 0; run < runs; ++run) {
+        auto samples = playInterdependentSamples(model, 3000, 100U + static_cast<uint32_t>(run));
+        const auto relevance = model.computeRelevance(samples);
+        REQUIRE(relevance.size() == 4);
+        REQUIRE(relevance[0] == CLOPRelevance::Relevant);
+        REQUIRE(relevance[1] == CLOPRelevance::Relevant);
+        REQUIRE(relevance[3] == CLOPRelevance::NotDetectable);
+        idleReported += relevance[2] == CLOPRelevance::NotDetectable ? 0 : 1;
+
+        // The design weights belong to the optimization and must not change the verdict.
+        for (size_t index = 0; index < samples.size(); index += 2) {
+            samples[index].designWeight = 0.01;
+        }
+        REQUIRE(model.computeRelevance(samples) == relevance);
+    }
+    // 5 % expected by chance, i.e. one of twenty.
+    REQUIRE(idleReported <= 4);
+}
+
+TEST_CASE("CLOP relevance makes no statement on too few samples", "[clop][model][relevance]") {
+    CLOPConfig config;
+    config.parameters = { {"x", 0.0, 100.0}, {"y", -50.0, 50.0}, {"idle", 0.0, 10.0}, {"fixed", 5.0, 5.0} };
+    const CLOPModel model(config);
+
+    REQUIRE(model.computeRelevance({}) == std::vector<CLOPRelevance>(4, CLOPRelevance::TooFewSamples));
+    REQUIRE(model.computeRelevance(playInterdependentSamples(model, 149, 1U))
+        == std::vector<CLOPRelevance>(4, CLOPRelevance::TooFewSamples));
+}

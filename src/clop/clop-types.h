@@ -64,6 +64,16 @@ struct CLOPSignalEvidence {
 };
 
 /**
+ * @brief How surely the results depend on a parameter at all.
+ */
+enum class CLOPRelevance {
+    TooFewSamples,  ///< Not enough data for a statement
+    NotDetectable,  ///< No influence found: none, or too weak for the samples played
+    Likely,         ///< Error probability below 5 %
+    Relevant        ///< Error probability below 1 %
+};
+
+/**
  * @brief Converged weight density from the CLOP design-weight loop for Gibbs sampling.
  */
 struct CLOPWeightDensity {

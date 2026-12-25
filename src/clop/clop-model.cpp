@@ -79,6 +79,67 @@ namespace {
 	return step;
 }
 
+/**
+ * @brief Cholesky factor (lower triangle) of a symmetric matrix.
+ * @return Empty if the matrix is not safely positive definite.
+ */
+[[nodiscard]] std::vector<double> choleskyFactor(const std::vector<double>& matrix, size_t dimension) {
+    constexpr double relativeTolerance = 1e-10;
+    std::vector<double> factor(dimension * dimension, 0.0);
+    for (size_t row = 0; row < dimension; ++row) {
+        for (size_t col = 0; col <= row; ++col) {
+            double sum = matrix[row * dimension + col];
+            for (size_t inner = 0; inner < col; ++inner) {
+                sum -= factor[row * dimension + inner] * factor[col * dimension + inner];
+            }
+            if (row != col) {
+                factor[row * dimension + col] = sum / factor[col * dimension + col];
+                continue;
+            }
+            if (!(sum > relativeTolerance * matrix[row * dimension + row])) {
+                return {};
+            }
+            factor[row * dimension + row] = std::sqrt(sum);
+        }
+    }
+    return factor;
+}
+
+/**
+ * @brief Solves factor * x = values in place.
+ */
+void solveLower(const std::vector<double>& factor, std::vector<double>& values) {
+    const size_t dimension = values.size();
+    for (size_t row = 0; row < dimension; ++row) {
+        for (size_t col = 0; col < row; ++col) {
+            values[row] -= factor[row * dimension + col] * values[col];
+        }
+        values[row] /= factor[row * dimension + row];
+    }
+}
+
+/**
+ * @brief Solves transposed(factor) * x = values in place.
+ */
+void solveUpper(const std::vector<double>& factor, std::vector<double>& values) {
+    const size_t dimension = values.size();
+    for (size_t row = dimension; row-- > 0;) {
+        for (size_t col = row + 1; col < dimension; ++col) {
+            values[row] -= factor[col * dimension + row] * values[col];
+        }
+        values[row] /= factor[row * dimension + row];
+    }
+}
+
+/**
+ * @brief Converts a chi-square value to the matching standard normal value (Wilson-Hilferty).
+ */
+[[nodiscard]] double chiSquareToNormal(double chiSquare, size_t degreesOfFreedom) {
+    const auto degrees = static_cast<double>(degreesOfFreedom);
+    const double variance = 2.0 / (9.0 * degrees);
+    return (std::cbrt(chiSquare / degrees) - 1.0 + variance) / std::sqrt(variance);
+}
+
 [[nodiscard]] std::vector<size_t> buildFoldIds(size_t recentCount, uint32_t folds, std::mt19937& rng) {
     std::vector<size_t> sampleIndex(recentCount, 0);
     std::iota(sampleIndex.begin(), sampleIndex.end(), 0);
@@ -213,6 +274,110 @@ std::vector<double> CLOPModel::computeEstimatedOptimum(const std::vector<CLOPMod
     }
 
     return estimated;
+}
+
+std::vector<CLOPRelevance> CLOPModel::computeRelevance(const std::vector<CLOPModelSample>& samples) const {
+    constexpr size_t minSamples = 100;
+    constexpr size_t minSamplesPerFeature = 10;
+    constexpr double normalValueLikely = 1.645;   // one-sided 5 %
+    constexpr double normalValueRelevant = 2.326; // one-sided 1 %
+
+    const size_t dim = config_.parameters.size();
+    const size_t numFeatures = featureCount();
+    std::vector<CLOPRelevance> relevance(dim, CLOPRelevance::TooFewSamples);
+    if (samples.size() < std::max(minSamples, minSamplesPerFeature * numFeatures)) {
+        return relevance;
+    }
+
+    auto unweighted = samples;
+    for (auto& sample : unweighted) {
+        sample.designWeight = 1.0;
+    }
+    const auto model = fitQuadraticLogisticRegression(unweighted);
+
+    // The covariance is taken from the scatter of the outcomes themselves ("sandwich"): draws make
+    // them scatter less than the logistic model assumes.
+    std::vector<double> hessian(numFeatures * numFeatures, 0.0);
+    std::vector<std::vector<double>> influences;
+    influences.reserve(unweighted.size());
+    for (const auto& sample : unweighted) {
+        auto features = buildFeatureVector(sample.normalizedValues);
+        const double probability = sigmoid(evaluateQuadratic(model, sample.normalizedValues));
+        const double hessianWeight = sample.observationWeight * probability * (1.0 - probability);
+        for (size_t row = 0; row < numFeatures; ++row) {
+            for (size_t col = 0; col <= row; ++col) {
+                hessian[row * numFeatures + col] += hessianWeight * features[row] * features[col];
+            }
+        }
+        const double residual = sample.observationWeight * (sample.outcome - probability);
+        for (double& value : features) {
+            value *= residual;
+        }
+        influences.push_back(std::move(features));
+    }
+    for (size_t row = 0; row < numFeatures; ++row) {
+        hessian[row * numFeatures + row] += 1.0 / config_.priorVariance;
+    }
+
+    std::ranges::fill(relevance, CLOPRelevance::NotDetectable);
+    const auto hessianFactor = choleskyFactor(hessian, numFeatures);
+    if (hessianFactor.empty()) {
+        return relevance;
+    }
+    std::vector<double> covariance(numFeatures * numFeatures, 0.0);
+    for (auto& influence : influences) {
+        solveLower(hessianFactor, influence);
+        solveUpper(hessianFactor, influence);
+        for (size_t row = 0; row < numFeatures; ++row) {
+            for (size_t col = 0; col <= row; ++col) {
+                covariance[row * numFeatures + col] += influence[row] * influence[col];
+            }
+        }
+    }
+
+    for (size_t parameterIndex = 0; parameterIndex < dim; ++parameterIndex) {
+        std::vector<size_t> terms = { 1 + parameterIndex, 1 + dim + parameterIndex };
+        size_t crossIndex = 1 + 2 * dim;
+        for (size_t first = 0; first < dim; ++first) {
+            for (size_t second = first + 1; second < dim; ++second, ++crossIndex) {
+                if (first == parameterIndex || second == parameterIndex) {
+                    terms.push_back(crossIndex);
+                }
+            }
+        }
+
+        // A parameter without a range (minimum equals maximum) has no terms of its own, and its
+        // products must not keep the others from being tested.
+        std::erase_if(terms, [&](size_t term) { return covariance[term * numFeatures + term] <= 0.0; });
+        if (terms.empty()) {
+            continue;
+        }
+
+        // terms is ascending, so only the filled lower triangle of the covariance is read.
+        const size_t count = terms.size();
+        std::vector<double> termCovariance(count * count, 0.0);
+        std::vector<double> scaled(count, 0.0);
+        for (size_t row = 0; row < count; ++row) {
+            scaled[row] = model.coefficients[terms[row]];
+            for (size_t col = 0; col <= row; ++col) {
+                termCovariance[row * count + col] = covariance[terms[row] * numFeatures + terms[col]];
+            }
+        }
+        const auto factor = choleskyFactor(termCovariance, count);
+        if (factor.empty()) {
+            continue;
+        }
+        solveLower(factor, scaled);
+        const double chiSquare = std::inner_product(scaled.begin(), scaled.end(), scaled.begin(), 0.0);
+        const double normalValue = chiSquareToNormal(chiSquare, count);
+        if (normalValue > normalValueRelevant) {
+            relevance[parameterIndex] = CLOPRelevance::Relevant;
+        } else if (normalValue > normalValueLikely) {
+            relevance[parameterIndex] = CLOPRelevance::Likely;
+        }
+    }
+
+    return relevance;
 }
 
 double CLOPModel::computeDeltaLogLoss(
