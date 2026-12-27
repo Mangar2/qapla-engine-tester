@@ -20,8 +20,10 @@
 #include "clop-model.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <random>
 
@@ -132,12 +134,25 @@ void solveUpper(const std::vector<double>& factor, std::vector<double>& values) 
 }
 
 /**
- * @brief Converts a chi-square value to the matching standard normal value (Wilson-Hilferty).
+ * @brief Probability that a parameter has a noticeable influence (Bayes, even odds beforehand).
+ *
+ * Compares how well the measured influence fits "none" with how well it fits an influence of
+ * weak to strong size. The size is the typical change of the playing strength between the
+ * parameter values played.
  */
-[[nodiscard]] double chiSquareToNormal(double chiSquare, size_t degreesOfFreedom) {
-    const auto degrees = static_cast<double>(degreesOfFreedom);
-    const double variance = 2.0 / (9.0 * degrees);
-    return (std::cbrt(chiSquare / degrees) - 1.0 + variance) / std::sqrt(variance);
+[[nodiscard]] double relevanceProbability(double chiSquare, size_t terms, double information) {
+    constexpr std::array<double, 4> influenceElo = { 4.0, 8.0, 16.0, 32.0 };
+    const double eloPerLogit = 400.0 / std::numbers::ln10;
+    const auto degrees = static_cast<double>(terms);
+
+    double odds = 0.0;
+    for (const double elo : influenceElo) {
+        const double logit = elo / eloPerLogit;
+        const double strength = information * logit * logit / degrees;
+        const double exponent = 0.5 * (chiSquare * strength / (1.0 + strength) - degrees * std::log1p(strength));
+        odds += std::exp(std::min(exponent, 500.0)) / static_cast<double>(influenceElo.size());
+    }
+    return odds / (1.0 + odds);
 }
 
 [[nodiscard]] std::vector<size_t> buildFoldIds(size_t recentCount, uint32_t folds, std::mt19937& rng) {
@@ -276,18 +291,10 @@ std::vector<double> CLOPModel::computeEstimatedOptimum(const std::vector<CLOPMod
     return estimated;
 }
 
-std::vector<CLOPRelevance> CLOPModel::computeRelevance(const std::vector<CLOPModelSample>& samples) const {
-    constexpr size_t minSamples = 100;
-    constexpr size_t minSamplesPerFeature = 10;
-    constexpr double normalValueLikely = 1.645;   // one-sided 5 %
-    constexpr double normalValueRelevant = 2.326; // one-sided 1 %
-
+std::vector<CLOPModel::Influence> CLOPModel::measureInfluence(const std::vector<CLOPModelSample>& samples) const {
     const size_t dim = config_.parameters.size();
     const size_t numFeatures = featureCount();
-    std::vector<CLOPRelevance> relevance(dim, CLOPRelevance::TooFewSamples);
-    if (samples.size() < std::max(minSamples, minSamplesPerFeature * numFeatures)) {
-        return relevance;
-    }
+    std::vector<Influence> influence(dim);
 
     auto unweighted = samples;
     for (auto& sample : unweighted) {
@@ -298,8 +305,10 @@ std::vector<CLOPRelevance> CLOPModel::computeRelevance(const std::vector<CLOPMod
     // The covariance is taken from the scatter of the outcomes themselves ("sandwich"): draws make
     // them scatter less than the logistic model assumes.
     std::vector<double> hessian(numFeatures * numFeatures, 0.0);
-    std::vector<std::vector<double>> influences;
-    influences.reserve(unweighted.size());
+    std::vector<std::vector<double>> scores;
+    scores.reserve(unweighted.size());
+    double expectedScatter = 0.0;
+    double observedScatter = 0.0;
     for (const auto& sample : unweighted) {
         auto features = buildFeatureVector(sample.normalizedValues);
         const double probability = sigmoid(evaluateQuadratic(model, sample.normalizedValues));
@@ -310,27 +319,29 @@ std::vector<CLOPRelevance> CLOPModel::computeRelevance(const std::vector<CLOPMod
             }
         }
         const double residual = sample.observationWeight * (sample.outcome - probability);
+        expectedScatter += hessianWeight;
+        observedScatter += residual * residual;
         for (double& value : features) {
             value *= residual;
         }
-        influences.push_back(std::move(features));
+        scores.push_back(std::move(features));
     }
     for (size_t row = 0; row < numFeatures; ++row) {
         hessian[row * numFeatures + row] += 1.0 / config_.priorVariance;
     }
 
-    std::ranges::fill(relevance, CLOPRelevance::NotDetectable);
     const auto hessianFactor = choleskyFactor(hessian, numFeatures);
-    if (hessianFactor.empty()) {
-        return relevance;
+    if (hessianFactor.empty() || observedScatter <= 0.0) {
+        return influence;
     }
+    const double information = expectedScatter * expectedScatter / observedScatter;
     std::vector<double> covariance(numFeatures * numFeatures, 0.0);
-    for (auto& influence : influences) {
-        solveLower(hessianFactor, influence);
-        solveUpper(hessianFactor, influence);
+    for (auto& score : scores) {
+        solveLower(hessianFactor, score);
+        solveUpper(hessianFactor, score);
         for (size_t row = 0; row < numFeatures; ++row) {
             for (size_t col = 0; col <= row; ++col) {
-                covariance[row * numFeatures + col] += influence[row] * influence[col];
+                covariance[row * numFeatures + col] += score[row] * score[col];
             }
         }
     }
@@ -369,14 +380,27 @@ std::vector<CLOPRelevance> CLOPModel::computeRelevance(const std::vector<CLOPMod
         }
         solveLower(factor, scaled);
         const double chiSquare = std::inner_product(scaled.begin(), scaled.end(), scaled.begin(), 0.0);
-        const double normalValue = chiSquareToNormal(chiSquare, count);
-        if (normalValue > normalValueRelevant) {
-            relevance[parameterIndex] = CLOPRelevance::Relevant;
-        } else if (normalValue > normalValueLikely) {
-            relevance[parameterIndex] = CLOPRelevance::Likely;
-        }
+        influence[parameterIndex] = { .chiSquare = chiSquare, .terms = count, .information = information };
     }
 
+    return influence;
+}
+
+std::vector<std::optional<double>> CLOPModel::computeRelevance(const std::vector<CLOPModelSample>& samples) const {
+    constexpr size_t minSamples = 100;
+    constexpr size_t minSamplesPerFeature = 20; // below, high probabilities are too optimistic
+
+    std::vector<std::optional<double>> relevance(config_.parameters.size());
+    if (samples.size() < std::max(minSamples, minSamplesPerFeature * featureCount())) {
+        return relevance;
+    }
+    const auto influence = measureInfluence(samples);
+    for (size_t index = 0; index < relevance.size(); ++index) {
+        if (influence[index].terms > 0) {
+            relevance[index] = relevanceProbability(
+                influence[index].chiSquare, influence[index].terms, influence[index].information);
+        }
+    }
     return relevance;
 }
 

@@ -31,6 +31,7 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <thread>
 #include <vector>
@@ -96,7 +97,7 @@ public:
     [[nodiscard]] size_t getCompletedSamples() const;
 
     /**
-     * @brief Returns status table: estimate, range and relevance of every parameter.
+     * @brief Returns status table: estimate, range and relevance (in percent) of every parameter.
      */
     [[nodiscard]] TableData getStatusTable() const;
 
@@ -115,7 +116,7 @@ private:
         std::vector<CLOPSample> pendingBatch;
         std::vector<double> previousEstimatedParameters;
         std::vector<double> nextEstimatedParameters;
-        std::vector<CLOPRelevance> nextRelevance;
+        std::vector<std::optional<double>> nextRelevance;
         CLOPWeightDensity weightDensity;
         size_t completedSamples = 0;
         size_t activeSamples = 0;
@@ -156,7 +157,7 @@ private:
     std::vector<CLOPSample> samples_;
     std::vector<CLOPSample> pendingResults_;
     std::vector<double> estimatedParameters_;
-    std::vector<CLOPRelevance> relevance_;
+    std::vector<std::optional<double>> relevance_;
     CLOPWeightDensity weightDensity_;
     size_t completedSamples_ = 0;
     size_t lastLoggedCompletedSamples_ = 0;

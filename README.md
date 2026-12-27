@@ -719,18 +719,20 @@ Define the optimizer with `--clop` and each tuned parameter with `--clopvalue` (
 
 ### Which parameters matter
 
-The status table names the relevance of every parameter: whether the results depend on it at all, alone or in its interplay with the other parameters. The parameters need not be independent of each other.
+The column `Relevance` of the status table tells for every parameter how probable it is that the parameter has an influence on the playing strength, alone or in its interplay with the other parameters:
 
 | Relevance | Meaning |
 |-----------|---------|
-| `relevant` | The results depend on the parameter (error probability about 1 %) |
-| `likely relevant` | Probably so (error probability about 5 %) |
-| `not detectable` | No influence found within min/max: there is none, or it is too weak for the samples played. The estimated value may be random |
-| `too few samples` | No statement yet: it takes 10 samples per term of the model and at least 100, e.g. 360 samples for 7 parameters |
+| `95 %` | With a probability of 95 % the parameter is relevant |
+| `50 %` | Undecided: the samples speak neither for nor against an influence |
+| `5 %` | With a probability of 95 % the parameter has no noticeable influence; its estimated value is random |
+| `-` | No statement yet: it takes 20 samples per term of the model and at least 100, e.g. 420 samples for 5 parameters and 720 for 7. Also shown for a parameter without a range |
 
-- Even parameters of medium influence often need several thousand samples to be detected.
-- The statement holds for the given range. An important parameter tested in a narrow range can be `not detectable`.
-- Parameters that can replace each other completely (only their sum matters) are both `relevant`, although their single values are arbitrary. Keep one of them fixed.
+- Every parameter is judged on its own. All of them can be relevant, and none of them can be.
+- Before the first game, relevant and not relevant count as equally probable (50 %). If most of the tuned parameters are irrelevant in truth, values in the middle are too high.
+- An influence is noticeable from about 4 Elo on, as the typical difference between the values played. Weak influences need several thousand samples to stand out from the parameters without any.
+- The number says how sure an influence is, not how strong it is. It holds for the given range: an important parameter tested in a narrow range can get a low value.
+- Parameters that can replace each other completely (only their sum matters) both get a high value, although their single values are arbitrary. Keep one of them fixed.
 
 ---
 

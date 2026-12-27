@@ -21,6 +21,7 @@
 
 #include "clop-types.h"
 
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -89,17 +90,19 @@ public:
     [[nodiscard]] std::vector<double> computeEstimatedOptimum(const std::vector<CLOPModelSample>& samples) const;
 
     /**
-     * @brief Tests for every parameter whether the outcomes depend on it.
+     * @brief Computes for every parameter the probability that it has a noticeable influence.
      *
-     * Tests all terms of the quadratic model containing the parameter together: linear, squared
-     * and its products with every other parameter. An influence that shows only in the interplay
-     * with others counts, so the parameters need not be independent. All samples count equally:
-     * the design weights follow the outcomes and would make parameters without any influence look
-     * relevant. Reads the samples only, the optimization does not depend on it.
+     * Before the first game both answers are equally probable; the samples then move the
+     * probability towards 1 or towards 0. An influence that shows only in the interplay with other
+     * parameters counts, so the parameters need not be independent. Every parameter is judged on
+     * its own: all of them can be relevant and none of them can be. Reads the samples only, the
+     * optimization does not depend on it.
      * @param samples Model samples.
-     * @return One relevance per parameter, in the order of the configuration.
+     * @return One probability (0 to 1) per parameter in the order of the configuration, empty
+     *         while there are too few samples or if the parameter has no range.
      */
-    [[nodiscard]] std::vector<CLOPRelevance> computeRelevance(const std::vector<CLOPModelSample>& samples) const;
+    [[nodiscard]] std::vector<std::optional<double>> computeRelevance(
+        const std::vector<CLOPModelSample>& samples) const;
 
     /**
      * @brief Computes data-driven signal evidence by cross-validated model-vs-noise comparison.
@@ -117,6 +120,24 @@ private:
     struct LogisticModel {
         std::vector<double> coefficients;
     };
+
+    /**
+     * @brief What the samples say about the influence of one parameter.
+     */
+    struct Influence {
+        double chiSquare = 0.0;   ///< Influence measured in units of its random scatter
+        size_t terms = 0;         ///< Model terms tested; what chiSquare is on average by chance alone
+        double information = 0.0; ///< Information of all games on a deviation in logit units
+    };
+
+    /**
+     * @brief Measures the influence of every parameter on the outcomes.
+     *
+     * Tests all terms of the quadratic model containing the parameter together: linear, squared
+     * and its products with every other parameter. All samples count equally: the design weights
+     * follow the outcomes and would make parameters without any influence look relevant.
+     */
+    [[nodiscard]] std::vector<Influence> measureInfluence(const std::vector<CLOPModelSample>& samples) const;
 
     [[nodiscard]] double computeDeltaLogLoss(
         const std::vector<CLOPModelSample>& samples,

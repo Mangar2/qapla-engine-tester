@@ -34,6 +34,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <optional>
 
 namespace QaplaTester {
 
@@ -232,14 +233,14 @@ namespace {
     return table;
 }
 
-[[nodiscard]] std::string toString(CLOPRelevance relevance) {
-    switch (relevance) {
-        case CLOPRelevance::TooFewSamples: return "too few samples";
-        case CLOPRelevance::NotDetectable: return "not detectable";
-        case CLOPRelevance::Likely: return "likely relevant";
-        case CLOPRelevance::Relevant: return "relevant";
+/**
+ * @brief Relevance in percent. Never 0 or 100: the samples do not give certainty.
+ */
+[[nodiscard]] std::string toPercent(const std::optional<double>& relevance) {
+    if (!relevance) {
+        return "-";
     }
-    return "";
+    return std::format("{:.0f} %", std::clamp(*relevance * 100.0, 1.0, 99.0));
 }
 
 [[nodiscard]] std::vector<CLOPModelSample> toModelSamples(const std::vector<CLOPSample>& samples) {
@@ -299,7 +300,7 @@ void CLOPOptimizer::createCLOP(const std::vector<EngineConfig>& engines, const C
     model_ = std::make_unique<CLOPModel>(config_);
     rng_.seed(config.openingsSeed);
 
-    relevance_.assign(config.parameters.size(), CLOPRelevance::TooFewSamples);
+    relevance_.assign(config.parameters.size(), std::nullopt);
     estimatedParameters_.clear();
     estimatedParameters_.reserve(config.parameters.size());
     for (const auto& parameter : config.parameters) {
@@ -737,7 +738,7 @@ TableData CLOPOptimizer::getStatusTable() const {
             estimatedParameters_[index],
             parameter.minValue,
             parameter.maxValue,
-            toString(relevance_[index])
+            toPercent(relevance_[index])
         });
     }
 
