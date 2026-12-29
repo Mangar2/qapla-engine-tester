@@ -293,7 +293,7 @@ private:
 
     void checkFixedOption() {
         const auto name = to_lowercase(option_.name);
-        const auto* const fixed = std::ranges::find_if(fixedOptions,
+        const auto fixed = std::ranges::find_if(fixedOptions,
             [&](const FixedOption& candidate) { return to_lowercase(std::string(candidate.name)) == name; });
         if (fixed == fixedOptions.end()) {
             return;
