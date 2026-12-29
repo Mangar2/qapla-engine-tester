@@ -1,6 +1,6 @@
 # Qapla Engine Tester
 
-**Version**: 0.6.0  
+**Version**: 0.7.0  
 **Author**: Volker Böhm  
 **Repository**: [https://github.com/Mangar2/qapla-engine-tester](https://github.com/Mangar2/qapla-engine-tester)
 
@@ -12,6 +12,8 @@ Qapla Engine Tester is a command-line tool for running tournaments and analyzing
 - **SPSA optimization** for automated engine parameter tuning  
 - **CLOP optimization** using confident local optimization  
 - **EPD-based position analysis** across multiple engines in parallel  
+- **Game analysis** that recomputes the games of a PGN file with an engine  
+- **Chess960** (Fischer Random) for tournaments, SPRT, SPSA and CLOP  
 - **NPS stability system test** to evaluate platform stability for parallel engine games  
 - **Perft (move generator node count test)** with parallel root-move divide  
 - **Full WinBoard/XBoard engine support** alongside UCI  
@@ -29,7 +31,7 @@ All features are fully configurable and optimized for multi-core systems.
 
 ## Table of Contents
 
-- [What's New in Version 0.6.0](#-whats-new-in-version-060)
+- [What's New in Version 0.7.0](#-whats-new-in-version-070)
 - [Ultra-Fast Testing](#-ultra-fast-testing)
 - [General Options](#-general-options)
 - [Return Codes for Batch Processing](#-return-codes-for-batch-processing)
@@ -60,49 +62,39 @@ All features are fully configurable and optimized for multi-core systems.
 
 ---
 
-## 🆕 What's New in Version 0.6.0
+## 🆕 What's New in Version 0.7.0
 
-- **Perft Mode** — The new `--perft` option counts the leaf nodes reached by exhaustively playing out all legal move sequences from a position to a fixed depth. It verifies move generator correctness and measures raw speed, works without any engine, and distributes root moves across up to `--concurrency` threads. See [Perft](#-perft--move-generator-node-count-test).
+- **Game Analysis** — The new `--analysis` mode recomputes the games of a PGN file and writes them with the engine's evaluations. By default it goes from the last move back to the first, which shows where a game was really decided. See [Game Analysis](#-game-analysis--analysis).
 
-- **More Accurate Elo Rating** — Tournament ratings are now fitted so that each engine's expected score matches the points it actually scored, instead of averaging per-duel Elo differences. Because Elo is non-linear in the score, the old method could rate an engine below a rival it had outscored against the same opponent field, and its result depended on the order in which duels were visited. Both effects are gone.
+- **Chess960** — Tournaments, SPRT, SPSA and CLOP can be played as Fischer Random with `--openings variant=chess960`. See [Chess960](#chess960).
 
-- **Correct Clocks for Black-to-Move Openings** — Games starting from an opening or EPD position with Black to move previously assigned remaining time, increments and `movestogo` to the wrong side. Time accounting now honors the starting side.
+- **CLOP Shows Which Parameters Matter** — The new column `Relevance` gives the probability in percent that a parameter influences the results at all. See [Which parameters matter](#which-parameters-matter).
 
-- **Gauntlet Without an Explicit Flag** — If no engine is marked `gauntlet=true`, the first engine is now used as the gauntlet engine instead of the tournament being rejected — the same fallback SPRT already used.
+- **Option Check in the Compliance Test** — `--test` now checks the option declarations of a UCI engine against the protocol: spelling, types, ranges and defaults.
 
-- **Restart Diagnostics** — Every engine restart now records *why* it happened (engine not running at game start, restart requested, `restart=always` between games, thinking-time overrun without a bestmove) in the engine log, and an intentional shutdown is no longer reported as a disconnect error.
+- **Different Time Controls in One Game** — Each engine plays under its own `tc`, for example a clock against a fixed depth. See [Time Control](#️-time-control-tc).
 
-- **Reliable Handling of Special Characters** — Engine names containing quotes, backslashes or tabs are now written correctly to result and report files; previously such entries could produce files that other tools refused to read.
+- **Qapla Opening Books** — 9 bit books of the Qapla engine can be used as openings, and the new `--bookeval` mode evaluates every position of such a book. See [Book Evaluation](#-book-evaluation---bookeval).
 
-- **SPRT State File Fix** — SPRT result files are now saved reliably; a mismatched internal identifier previously caused saves to be skipped silently.
+- **More PGN Options** — `--pgnoutput notation=lan` writes long algebraic moves, `perround=true` writes one file per round.
 
-- **Resumable Files with UCI Options** — A tournament or SPRT file whose engines carried a UCI option, or an `[each]` section with shared options, could no longer be read back; both now round-trip correctly.
+- **Correct Draws** — Bare kings, bishops on squares of the same colour and some threefold repetitions were not recognised as draws, so such games could end with a loss.
 
-- **Selecting an Engine Overrides the File** — Selecting an engine on the command line or in a settings file now fully replaces a tournament/SPRT file's own `[engine]` sections, instead of adding to them — engines can be dropped from a resumed run, or a file moved to another machine, without every engine being duplicated.
+- **Missing Engines Lose** — An engine that cannot be started now loses its games. Before, every game was scored as a draw.
 
-- **Compliance Test Defaults Adjusted for macOS** — The `--test` hash-table memory check and a new lower-case-option check (`nolowercase`) are now off by default: both compare process memory before/after a `Hash` change, which macOS does not reliably reflect.
+- **Linux Binary Without Extra Packages** — The Linux binary no longer needs `libc++` to be installed.
 
 > Full details in [CHANGELOG.md](CHANGELOG.md).
 
-### Previously in Version 0.5.0
+### Previously in Version 0.6.0
 
-- **MCP Server Mode** — Qapla Engine Tester can now run as a Model Context Protocol (MCP) server, exposing its test and tournament features as AI-callable tools. This enables integration with LLM-based workflows for automated engine testing.
+- **Perft Mode** — `--perft` counts the positions reachable from a start position, to verify and measure move generators.
 
-- **SPSA Parameter Optimization** — New `--spsa` and `--spsavalue` groups for automated UCI parameter tuning using Simultaneous Perturbation Stochastic Approximation.
+- **More Accurate Elo Rating** — Ratings are fitted to the points each engine actually scored and no longer depend on the order of the games.
 
-- **NPS Stability System Test** — The new `--systemtest` mode evaluates how stable a platform allocates computation time to engines when running multiple games in parallel. It replays identical games at increasing concurrency levels and measures per-move NPS standard deviation. This helps determine how many parallel games can be played in tournaments without results being distorted by platform issues such as CPU overload or performance/efficiency core scheduling.
+- **Correct Clocks for Black-to-Move Openings** — Time and increment were assigned to the wrong side before.
 
-- **Full WinBoard/XBoard Engine Support** — Engines using the WinBoard (XBoard) protocol are now fully supported alongside UCI engines in all modes.
-
-- **EPD Depth and Node Limits** — EPD analysis can now run with fixed `depth` or `nodes` limits instead of time-based search, enabling hardware-independent benchmarks.
-
-- **Engine CLI Arguments** — Engines can now receive command-line arguments via `args=...` in their configuration.
-
-- **Logging Overhaul** — Engine logging and trace settings are now grouped under `--logging` instead of individual global flags, with support for per-engine log files.
-
-- **Settings Refactoring** — Internal settings management has been restructured for better extensibility and MCP integration.
-
-These additions make Qapla Engine Tester suitable not only for statistical testing, but also for full-scale tournament automation, AI-driven testing workflows, and hardware benchmarking.
+- **Reliable Resuming** — Tournament and SPRT files with UCI options can be read back, and selecting an engine replaces the engines of the file.
 
 ---
 
