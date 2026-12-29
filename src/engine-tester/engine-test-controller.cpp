@@ -109,6 +109,9 @@ void EngineTestController::runAllTests(const EngineConfig& engine, int numGames)
         if (!testSettings.get<bool>("nolowercase")) {
             runLowerCaseOptionTest();
         }
+        if (!testSettings.get<bool>("nooptionspec")) {
+            runOptionSpecTest();
+        }
         if (!testSettings.get<bool>("nooption")) {
             runEngineOptionTests();
         }
@@ -250,6 +253,14 @@ void EngineTestController::runLowerCaseOptionTest() {
         if (!entry.success) {
             Logger::reportLogger().log("Lowercase option test failed: " + entry.result, TraceLevel::error);
         }
+    }
+}
+
+void EngineTestController::runOptionSpecTest() {
+    // Deviations are logged and reported by the test itself
+    const auto results = QaplaTester::runOptionSpecTest(engineConfig_);
+    if (results.empty()) {
+        Logger::reportLogger().log("UCI option declaration test gave no result", TraceLevel::error);
     }
 }
 

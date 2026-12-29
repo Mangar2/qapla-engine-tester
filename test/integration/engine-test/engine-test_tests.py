@@ -82,6 +82,40 @@ def get_tests() -> List[Dict[str, Any]]:
             "cleanup": "test/integration/log/engine-test/option-fail",
         },
         {
+            "name": "engine-test-optionspec-success",
+            "description": "Options declared as the UCI protocol defines them",
+            "args": "--settingsfile=test/integration/engine-test/test-engine-none.ini --test nooptionspec=false nostartstop=true --engine conf='Counter-v3.3' --logging path=test/integration/log/engine-test/optionspec-success",
+            "log_path": "test/integration/log/engine-test/optionspec-success",
+            "validators": [
+                {"type": "exitCode", "expected": 0},
+                {
+                    "type": "logFiles",
+                    "path": "",
+                    "pattern": "engine-report-.*\\.log",
+                    "count": 1,
+                    "content": "PASS Options are declared as the UCI protocol defines them"
+                }
+            ],
+            "cleanup": "test/integration/log/engine-test/optionspec-success",
+        },
+        {
+            "name": "engine-test-optionspec-note",
+            "description": "An option without a default is noted",
+            "args": "--settingsfile=test/integration/engine-test/test-engine-none.ini --test nooptionspec=false nostartstop=true --engine conf='Qapla 0.3.1' --logging path=test/integration/log/engine-test/optionspec-note",
+            "log_path": "test/integration/log/engine-test/optionspec-note",
+            "validators": [
+                {"type": "exitCode", "expected": 12},
+                {
+                    "type": "logFiles",
+                    "path": "",
+                    "pattern": "engine-report-.*\\.log",
+                    "count": 1,
+                    "content": "the default is missing"
+                }
+            ],
+            "cleanup": "test/integration/log/engine-test/optionspec-note",
+        },
+        {
             "name": "engine-test-noanalyze-fail",
             "description": "Negative test for standard analysis",
             "args": "--settingsfile=test/integration/engine-test/test-engine-none.ini --test noanalyze=false --engine conf='midnightv5' --logging path=test/integration/log/engine-test/analyze-fail",

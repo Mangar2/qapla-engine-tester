@@ -24,7 +24,7 @@ All tests currently implemented, grouped by test module
 | engineoptions-engine-overrides-each | Inline `--engine option.Hash=128` beats the shared `--each` value; both values in the log |
 | engineoptions-restart-always | `restart=on` restarts between games and logs the reason |
 
-## engine-test (15 tests)
+## engine-test (17 tests)
 
 | Name | Description |
 |---|---|
@@ -34,6 +34,8 @@ All tests currently implemented, grouped by test module
 | engine-test-nostop-fail | Negative test: stop command with Qapla 0.3.0; expects exit 10 |
 | engine-test-nomemory-fail | Negative test: hash adjustment with Qapla 0.2.0; expects exit 12 |
 | engine-test-nooption-fail | Negative test: UCI option handling with Qapla 0.3.1; expects exit 10 |
+| engine-test-optionspec-success | Option declarations of Counter-v3.3 conform to the UCI protocol; expects exit 0 |
+| engine-test-optionspec-note | An option of Qapla 0.3.1 without a default is noted; expects exit 12 |
 | engine-test-noanalyze-fail | Negative test: standard analysis with midnightv5; expects exit 10 |
 | engine-test-nowait-fail | Negative test: infinite search with Counter-v3.3; expects exit 11 |
 | engine-test-nogolimits-fail | Negative test: go limits with Qapla 0.2.0; expects exit 10 |

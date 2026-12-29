@@ -503,6 +503,7 @@ EngineEvent UciAdapter::readUciEvent(const EngineLine& engineLine) {
 
     if (line.starts_with("option ")) {
         logFromEngine(line, TraceLevel::info);
+        optionLines_.push_back(line);
         try {
             EngineOption opt = parseUciOptionLine(line);
             supportedOptions_.push_back(std::move(opt));

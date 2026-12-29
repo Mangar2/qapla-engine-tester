@@ -102,6 +102,11 @@ private:
     void runLowerCaseOptionTest();
 
     /**
+     * @brief Tests whether the engine declares its options as the UCI protocol defines them.
+     */
+    void runOptionSpecTest();
+
+    /**
      * Runs a set of generic tests to verify the engine's correct handling of option changes.
      * This test assumes no knowledge of specific options beyond basic types and behaviors.
      */

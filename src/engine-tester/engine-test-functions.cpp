@@ -22,6 +22,7 @@
 #include "epd-test-manager.h"
 #include "test-tournament.h"
 #include "event-sink-recorder.h"
+#include "uci-option-check.h"
 
 #include "engine-report.h"
 
@@ -272,6 +273,40 @@ TestResult runLowerCaseOptionTest(const EngineConfig& engineConfig)
         checklist->logReport("lower-case-option", success, "  " + resultMsg);
         
         return {TestResultEntry("Lowercase option test", resultMsg, success)};
+    });
+}
+
+TestResult runOptionSpecTest(const EngineConfig& engineConfig)
+{
+    const std::string testName = "UCI option declarations";
+    return runTest({engineConfig}, [&](EngineList&& engines) -> TestResult {
+        if (engines.empty()) {
+            return {TestResultEntry(testName, "No engine started", false)};
+        }
+        if (engineConfig.getProtocol() != EngineProtocol::Uci) {
+            return {TestResultEntry(testName, "Skipped, not a UCI engine", true)};
+        }
+
+        const auto lines = engines[0]->getOptionLines();
+        const auto findings = checkUciOptions(lines);
+        auto checklist = EngineReport::getChecklist(engineConfig.getName());
+
+        // All findings are logged: a list cut off after some of them would be of little use.
+        size_t violations = 0;
+        for (const auto& finding : findings) {
+            const bool isViolation = finding.severity == UciOptionFinding::Severity::Violation;
+            violations += isViolation ? 1 : 0;
+            checklist->report(isViolation ? "option-spec" : "option-spec-note", false);
+            Logger::reportLogger().log(std::format("  {}: {}", isViolation ? "Violation" : "Note", finding.text),
+                TraceLevel::error);
+        }
+        const size_t notes = findings.size() - violations;
+        if (violations == 0) { checklist->report("option-spec", true); }
+        if (notes == 0) { checklist->report("option-spec-note", true); }
+
+        const auto resultMsg = std::format("{} options, {} violations, {} notes", lines.size(), violations, notes);
+        Logger::reportLogger().logAligned(testName + ":", resultMsg);
+        return {TestResultEntry(testName, resultMsg, violations == 0)};
     });
 }
 

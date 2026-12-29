@@ -766,6 +766,7 @@ The `--test` mode simulates a variety of real-world and edge-case conditions to 
 
 - Engine startup and shutdown behavior
 - UCI option handling and crash resistance
+- Option declarations checked against the UCI protocol (type, default, range, fixed options such as `Hash` or `Ponder`)
 - Time control and `movetime` compliance
 - Infinite analysis and pondering stability
 - Engine-vs-engine simulation with correctness scoring

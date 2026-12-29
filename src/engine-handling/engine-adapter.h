@@ -260,6 +260,12 @@ public:
      */
     [[nodiscard]] const EngineOptions& getSupportedOptions() const { return supportedOptions_; }
 
+    /**
+     * @brief Returns the option lines of the UCI handshake as the engine sent them, including
+     *        those that could not be read. Empty for other protocols.
+     */
+    [[nodiscard]] const std::vector<std::string>& getOptionLines() const { return optionLines_; }
+
 	/**
 	 * @brief Returns the engine's executable path.
 	 */
@@ -333,6 +339,7 @@ protected:
 		return std::nullopt;
 	}
     EngineOptions supportedOptions_;
+    std::vector<std::string> optionLines_;
     mutable std::function<void(std::string_view, bool, TraceLevel)> logger_;
     std::atomic<bool> terminating_ = false;
     EngineProcess process_;

@@ -238,6 +238,7 @@ AppReturnCode AppRunner::runTest(const Settings::GroupInstance& test, AppReturnC
         { "nostartstop", "Start/Stop runtime verification" },
         { "nomemory", "Hash table memory usage test" },
         { "nolowercase", "Lower-case option name test" },
+        { "nooptionspec", "UCI option declaration test" },
         { "nooption", "Option crash tests" },
         { "noanalyze", "Standard analysis test" },
         { "nostop", "Immediate stop response test" },

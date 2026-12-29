@@ -113,6 +113,17 @@ TestResult runHashTableMemoryTest(const EngineConfig& engineConfig);
 TestResult runLowerCaseOptionTest(const EngineConfig& engineConfig);
 
 /**
+ * @brief Tests if the engine declares its options as the UCI protocol defines them
+ *
+ * Checks the option lines the engine sends after "uci", see checkUciOptions(). Every deviation is
+ * logged with its line. Does nothing for an engine that does not speak UCI.
+ *
+ * @param engineConfig Configuration for the engine to test
+ * @return TestResult Vector containing one entry, successful if there is no violation
+ */
+TestResult runOptionSpecTest(const EngineConfig& engineConfig);
+
+/**
  * @brief Tests all engine options with various edge case values
  * 
  * Iterates through all supported engine options and tests them with edge case values

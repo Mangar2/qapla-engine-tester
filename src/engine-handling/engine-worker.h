@@ -227,6 +227,13 @@ public:
 	}
 
 	/**
+	 * @brief Gets the option lines of the UCI handshake as the engine sent them.
+	 */
+	std::vector<std::string> getOptionLines() {
+		return adapter_->getOptionLines();
+	}
+
+	/**
 	 * @brief Checks whether the engine asked to be restarted between games.
 	 *
 	 * Only XBoard engines can ask for this, by reporting "feature reuse=0"; the answer is

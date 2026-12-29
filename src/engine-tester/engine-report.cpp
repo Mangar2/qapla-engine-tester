@@ -275,6 +275,10 @@ const bool uciSearchInfoTopicsRegistered = [] {
         .text="Engine memory decreases when hash size is reduced", .section=Notes });
     EngineReport::addTopic({ .group="Tests", .id="options-safe", 
         .text="Engine options handling is safe and robust", .section=Important });
+    EngineReport::addTopic({ .group="Tests", .id="option-spec",
+        .text="Options are declared as the UCI protocol defines them", .section=Missbehaviour });
+    EngineReport::addTopic({ .group="Tests", .id="option-spec-note",
+        .text="Option declarations follow the recommendations of the UCI protocol", .section=Notes });
 
     EngineReport::addTopic({ .group="Score", .id="score cp", 
         .text="Search info reports correct score cp", .section=Missbehaviour });

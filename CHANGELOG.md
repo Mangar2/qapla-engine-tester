@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`--test` checks the option declarations against the UCI protocol**: every `option` line is checked for
+  its form, its fields, a possible default and, for options such as `Hash` or `Ponder`, the spelling
+  and type the protocol defines. Violations return `11`, missed recommendations `12`; `nooptionspec=true` skips it.
 - **CLOP shows which parameters matter**: the status table has a column `Relevance`, the probability in
   percent that a parameter has an influence on the results at all, alone or in its interplay with the
   others. Every parameter is judged on its own; the optimization itself is unchanged.
