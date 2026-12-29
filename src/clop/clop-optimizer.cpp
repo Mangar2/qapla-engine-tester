@@ -234,13 +234,13 @@ namespace {
 }
 
 /**
- * @brief Relevance in percent. Never 0 or 100: the samples do not give certainty.
+ * @brief Relevance in percent, "-" without a statement.
  */
 [[nodiscard]] std::string toPercent(const std::optional<double>& relevance) {
     if (!relevance) {
         return "-";
     }
-    return std::format("{:.0f} %", std::clamp(*relevance * 100.0, 1.0, 99.0));
+    return std::format("{:.0f} %", *relevance * 100.0);
 }
 
 [[nodiscard]] std::vector<CLOPModelSample> toModelSamples(const std::vector<CLOPSample>& samples) {

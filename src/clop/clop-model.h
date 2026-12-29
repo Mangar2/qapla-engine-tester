@@ -92,7 +92,7 @@ public:
     /**
      * @brief Computes for every parameter the probability that it has a noticeable influence.
      *
-     * Before the first game both answers are equally probable; the samples then move the
+     * Every parameter starts at 0.1 and has to earn its relevance; the samples then move the
      * probability towards 1 or towards 0. An influence that shows only in the interplay with other
      * parameters counts, so the parameters need not be independent. Every parameter is judged on
      * its own: all of them can be relevant and none of them can be. Reads the samples only, the

@@ -134,24 +134,54 @@ void solveUpper(const std::vector<double>& factor, std::vector<double>& values) 
 }
 
 /**
- * @brief Probability that a parameter has a noticeable influence (Bayes, even odds beforehand).
+ * @brief How much more probable a measured chi-square is with a given influence than by chance alone.
  *
- * Compares how well the measured influence fits "none" with how well it fits an influence of
- * weak to strong size. The size is the typical change of the playing strength between the
- * parameter values played.
+ * Ratio of the noncentral to the central chi-square density, summed as a series over its rising
+ * and falling terms.
+ * @param chiSquare Measured influence in units of its random scatter.
+ * @param terms Degrees of freedom.
+ * @param noncentrality Mean surplus of chiSquare that the influence causes.
+ * @return Natural logarithm of the ratio.
+ */
+[[nodiscard]] double logLikelihoodRatio(double chiSquare, size_t terms, double noncentrality) {
+    constexpr double negligible = 1e-12;
+    const double product = noncentrality * chiSquare / 4.0;
+    const double offset = static_cast<double>(terms) / 2.0 - 1.0;
+
+    double logScale = 0.0; // the sum is kept relative to exp(logScale), it may exceed any double
+    double term = 1.0;
+    double sum = 1.0;
+    for (double index = 1.0; term > negligible * sum; index += 1.0) {
+        term *= product / (index * (index + offset));
+        sum += term;
+        if (sum > 1e100) {
+            logScale += std::log(sum);
+            term /= sum;
+            sum = 1.0;
+        }
+    }
+    return logScale + std::log(sum) - noncentrality / 2.0;
+}
+
+/**
+ * @brief Probability that a parameter has a noticeable influence (Bayes).
+ *
+ * A parameter counts as irrelevant until the games show otherwise. Compares how well the measured
+ * influence fits "none" with how well it fits an influence of weak to strong size. The size is the
+ * typical change of the playing strength between the parameter values played.
  */
 [[nodiscard]] double relevanceProbability(double chiSquare, size_t terms, double information) {
+    constexpr double initialProbability = 0.1;
     constexpr std::array<double, 4> influenceElo = { 4.0, 8.0, 16.0, 32.0 };
     const double eloPerLogit = 400.0 / std::numbers::ln10;
-    const auto degrees = static_cast<double>(terms);
 
-    double odds = 0.0;
+    double likelihoodRatio = 0.0;
     for (const double elo : influenceElo) {
         const double logit = elo / eloPerLogit;
-        const double strength = information * logit * logit / degrees;
-        const double exponent = 0.5 * (chiSquare * strength / (1.0 + strength) - degrees * std::log1p(strength));
-        odds += std::exp(std::min(exponent, 500.0)) / static_cast<double>(influenceElo.size());
+        const double logRatio = logLikelihoodRatio(chiSquare, terms, information * logit * logit);
+        likelihoodRatio += std::exp(std::min(logRatio, 500.0)) / static_cast<double>(influenceElo.size());
     }
+    const double odds = likelihoodRatio * initialProbability / (1.0 - initialProbability);
     return odds / (1.0 + odds);
 }
 

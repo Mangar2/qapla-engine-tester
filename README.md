@@ -724,12 +724,12 @@ The column `Relevance` of the status table tells for every parameter how probabl
 | Relevance | Meaning |
 |-----------|---------|
 | `95 %` | With a probability of 95 % the parameter is relevant |
-| `50 %` | Undecided: the samples speak neither for nor against an influence |
-| `5 %` | With a probability of 95 % the parameter has no noticeable influence; its estimated value is random |
+| `10 %` | Starting value: the samples speak neither for nor against an influence |
+| `1 %` | The samples speak against a noticeable influence; the estimated value is random |
 | `-` | No statement yet: it takes 20 samples per term of the model and at least 100, e.g. 420 samples for 5 parameters and 720 for 7. Also shown for a parameter without a range |
 
 - Every parameter is judged on its own. All of them can be relevant, and none of them can be.
-- Before the first game, relevant and not relevant count as equally probable (50 %). If most of the tuned parameters are irrelevant in truth, values in the middle are too high.
+- Every parameter starts at 10 % and has to earn its relevance in the games. A low value after few samples therefore means "no influence shown yet", not "proven to be without influence".
 - An influence is noticeable from about 4 Elo on, as the typical difference between the values played. Weak influences need several thousand samples to stand out from the parameters without any.
 - The number says how sure an influence is, not how strong it is. It holds for the given range: an important parameter tested in a narrow range can get a low value.
 - Parameters that can replace each other completely (only their sum matters) both get a high value, although their single values are arbitrary. Keep one of them fixed.

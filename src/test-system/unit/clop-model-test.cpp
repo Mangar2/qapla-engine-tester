@@ -418,7 +418,7 @@ TEST_CASE("CLOP relevance separates interdependent parameters from one without i
         }
         REQUIRE(model.computeRelevance(samples) == relevance);
     }
-    REQUIRE(idleSum / runs < 0.35);
+    REQUIRE(idleSum / runs < 0.1);
 }
 
 TEST_CASE("CLOP relevance judges every parameter on its own: none has to be relevant", "[clop][model][relevance]") {
@@ -447,7 +447,7 @@ TEST_CASE("CLOP relevance judges every parameter on its own: none has to be rele
             sum += relevance.value();
         }
     }
-    REQUIRE(sum / (5 * runs) < 0.35);
+    REQUIRE(sum / (5 * runs) < 0.1);
 }
 
 TEST_CASE("CLOP relevance makes no statement on too few samples", "[clop][model][relevance]") {
