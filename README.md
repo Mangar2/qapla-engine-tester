@@ -734,6 +734,8 @@ The column `Relevance` of the status table tells for every parameter how probabl
 - The number says how sure an influence is, not how strong it is. It holds for the given range: an important parameter tested in a narrow range can get a low value.
 - Parameters that can replace each other completely (only their sum matters) both get a high value, although their single values are arbitrary. Keep one of them fixed.
 
+**Example:** Two pawn values of an engine and a parameter that does nothing were tuned together, each from 0 to 200, with 10,000 samples of 2 games at 3 s + 3 ms. After 1,000 samples both pawn values showed 100 % and the idle parameter 5 %; at the end it was 100 % and 1 %. The estimates for the pawn values, 82.5 and 120.1, came close to the engine's own values of 82 and 117. The estimate for the idle parameter, 119, is random: ignore the estimate of a parameter with low relevance.
+
 ---
 
 ## 🧾 Tournament and SPRT Result Files
