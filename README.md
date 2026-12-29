@@ -869,7 +869,7 @@ This will:
 
 - **Operating Systems**: Windows, Linux and macOS
 - **Language**: C++ (C++20)
-- **Build Systems**: Visual Studio project and `CMakeLists.txt` included
+- **Build System**: CMake (`CMakeLists.txt` and presets included)
 - **Prebuilt Binaries**: Available on [GitHub Releases](https://github.com/Mangar2/qapla-engine-tester/releases) for Windows (x64), Linux (x64, glibc 2.34 or newer, e.g. Ubuntu 22.04) and macOS (Apple Silicon, macOS 15.5 or newer)
 
 
