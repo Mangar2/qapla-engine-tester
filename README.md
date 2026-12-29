@@ -40,10 +40,10 @@ All features are fully configurable and optimized for multi-core systems.
 - [Settings File Support](#️-settings-file-support---settingsfile)
 - [Interactive Mode](#-interactive-mode)
 - [Shared Engine Options (--each)](#️---each-group--shared-engine-options)
-- [Time Control (tc)](#️-time-control--tc)
+- [Time Control (tc)](#️-time-control-tc)
 - [EPD Position Analysis](#-epd-position-analysis)
-- [Game Analysis (--analysis)](#-game-analysis--analysis)
-- [Book Evaluation (--bookeval)](#-book-evaluation--bookeval)
+- [Game Analysis (--analysis)](#-game-analysis---analysis)
+- [Book Evaluation (--bookeval)](#-book-evaluation---bookeval)
 - [PGN Output](#-pgn-output)
 - [Opening Selection](#️-opening-selection)
 - [Tournament Mode](#-tournament-mode)
@@ -64,7 +64,7 @@ All features are fully configurable and optimized for multi-core systems.
 
 ## 🆕 What's New in Version 0.7.0
 
-- **Game Analysis** — The new `--analysis` mode recomputes the games of a PGN file and writes them with the engine's evaluations. By default it goes from the last move back to the first, which shows where a game was really decided. See [Game Analysis](#-game-analysis--analysis).
+- **Game Analysis** — The new `--analysis` mode recomputes the games of a PGN file and writes them with the engine's evaluations. By default it goes from the last move back to the first, which shows where a game was really decided. See [Game Analysis](#-game-analysis---analysis).
 
 - **Chess960** — Tournaments, SPRT, SPSA and CLOP can be played as Fischer Random with `--openings variant=chess960`. See [Chess960](#chess960).
 
