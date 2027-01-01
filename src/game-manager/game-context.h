@@ -425,6 +425,13 @@ private:
      */
     EngineRecords mkEngineRecords() const;
 
+    /**
+     * @brief The place a player has in a list ordered by side: switched sides exchange the first
+     * two. A single player stays where it is, since it plays both sides.
+     * @param index The player's index in players_.
+     */
+    [[nodiscard]] uint32_t sidePlace(uint32_t index) const;
+
 
     std::function<void(EngineEvent &&)> eventCallback_;
     bool switchedSide_ = false;

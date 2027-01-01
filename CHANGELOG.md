@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Crash with a single engine on switched sides**: Its data went behind the end of a list. Only
+  programs built on the tester, such as the chess GUI, could get there.
+
 ## [0.7.0] - 2026-12-30
 
 ### Added

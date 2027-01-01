@@ -479,6 +479,11 @@ MoreRecords GameContext::getMoveInfos() const
     return infos;
 }
 
+uint32_t GameContext::sidePlace(uint32_t index) const
+{
+    return switchedSide_ && players_.size() > 1 && index < 2 ? 1 - index : index;
+}
+
 bool GameContext::tryWithMoveRecord(std::function<void(const MoveRecord&, uint32_t)> accessFn) const {
     std::unique_lock lock(engineMutex_, std::try_to_lock);
     if (!lock.owns_lock())
@@ -488,14 +493,9 @@ bool GameContext::tryWithMoveRecord(std::function<void(const MoveRecord&, uint32
     uint32_t index = 0;
     for (const auto &player : players_)
     {
-        uint32_t adjustedIndex = index;
-        if (isSideSwitched() && index < 2)
-        {
-            adjustedIndex = 1 - index;
-        }
-        index++;
+        const auto place = sidePlace(index++);
         player->withCurrentMove([&](const MoveRecord& record) {
-            accessFn(record, adjustedIndex);
+            accessFn(record, place);
         });
     }
     return true;
@@ -506,14 +506,9 @@ void GameContext::withMoveRecord(std::function<void(const MoveRecord&, uint32_t)
     std::scoped_lock lock(engineMutex_);
     for (const auto &player : players_)
     {
-        uint32_t adjustedIndex = index;
-        if (isSideSwitched() && index < 2)
-        {
-            adjustedIndex = 1 - index;
-        }
-        index++;
+        const auto place = sidePlace(index++);
         player->withCurrentMove([&](const MoveRecord& record) {
-            accessFn(record, adjustedIndex);
+            accessFn(record, place);
         });
     }
 }
@@ -526,16 +521,7 @@ EngineRecords GameContext::mkEngineRecords() const
 
     for (const auto &player : players_)
     {
-        uint32_t adjustedIndex = index;
-        if (switchedSide_ && index == 0)
-        {
-            adjustedIndex = 1;
-        }
-        if (switchedSide_ && index == 1)
-        {
-            adjustedIndex = 0;
-        }
-        index++;
+        const auto place = sidePlace(index++);
 
         if (player->getEngine() == nullptr)
         {
@@ -545,7 +531,7 @@ EngineRecords GameContext::mkEngineRecords() const
                 .supportedOptions{},
                 .status = EngineRecord::Status::NotStarted,
                 .memoryUsageB = 0};
-            records[adjustedIndex] = record;
+            records[place] = record;
             continue;
         }
         auto *engine = player->getEngine();
@@ -573,7 +559,7 @@ EngineRecords GameContext::mkEngineRecords() const
             record.status = EngineRecord::Status::Error;
             break;
         }
-        records[adjustedIndex] = record;
+        records[place] = record;
     }
     return records;
 }

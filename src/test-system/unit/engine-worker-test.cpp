@@ -13,7 +13,9 @@
 #include "../../engine-handling/engine-config.h"
 #include "../../engine-handling/engine-worker.h"
 #include "../../engine-handling/uci-adapter.h"
+#include "../../engine-handling/engine-worker-factory.h"
 #include "../../engine-tester/engine-test-functions.h"
+#include "../../game-manager/game-context.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -21,6 +23,7 @@
 #include <fstream>
 #include <future>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -155,4 +158,34 @@ TEST_CASE("The immediate stop test rejects an illegal bestmove", "[engine-worker
     REQUIRE(result.size() == 1);
     CHECK_FALSE(result.front().success);
     CHECK(result.front().result.find("No legal bestmove") != std::string::npos);
+}
+
+TEST_CASE("Engine records follow switched sides with any number of engines", "[engine-worker]") {
+    // With one engine and switched sides the record went behind the end of the list, and the
+    // engine's own place stayed empty.
+    const auto script = makeScriptEngine("switched-sides", 0, LEGAL_MOVE);
+    const std::vector<std::string> names = { "A", "B", "C" };
+    const std::vector<std::vector<std::string>> expected = { { "A" }, { "B", "A" }, { "B", "A", "C" } };
+
+    for (size_t count = 1; count <= names.size(); ++count) {
+        std::vector<EngineConfig> configs;
+        for (size_t index = 0; index < count; ++index) {
+            configs.push_back(configFor(script, names[index]));
+        }
+        GameContext context;
+        context.initPlayers(EngineWorkerFactory::createEngines(configs, true));
+        context.setSideSwitched(true);
+
+        std::vector<std::string> recorded;
+        for (const auto& record : context.getEngineRecords()) {
+            recorded.push_back(record.config.getName());
+        }
+        CHECK(recorded == expected[count - 1]);
+
+        // The moves are handed out by the same places, each of them once.
+        std::set<uint32_t> places;
+        context.withMoveRecord([&](const MoveRecord&, uint32_t place) { places.insert(place); });
+        CHECK(places.size() == count);
+        CHECK(*places.rbegin() == count - 1);
+    }
 }
