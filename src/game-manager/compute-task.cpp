@@ -370,6 +370,7 @@ void ComputeTask::processQueue() {
                 event = std::move(eventQueue_.front());
                 eventQueue_.pop();
             }
+            std::scoped_lock lock(playersMutex_);
             processEvent(event);
         }
 
@@ -380,6 +381,7 @@ void ComputeTask::processQueue() {
         if (std::chrono::steady_clock::now() >= nextTimeoutCheck) {
             nextTimeoutCheck = std::chrono::steady_clock::now() + timeoutInterval;
 
+            std::scoped_lock lock(playersMutex_);
             bool restarted = gameContext_.checkForTimeoutsAndRestart();
             if (restarted) {
                 markFinished();

@@ -62,6 +62,7 @@ public:
     void initEngines(std::vector<std::unique_ptr<EngineWorker>> engines)
     {
         stop();
+        std::scoped_lock lock(playersMutex_);
         gameContext_.initPlayers(std::move(engines));
         gameContext_.newGame();
     }
@@ -87,6 +88,7 @@ public:
     void restartEngine(const std::string &id)
     {
         stop();
+        std::scoped_lock lock(playersMutex_);
         gameContext_.restartPlayer(id);
     }
 
@@ -97,6 +99,7 @@ public:
     void stopEngine(const std::string &id)
     {
         stop();
+        std::scoped_lock lock(playersMutex_);
         gameContext_.stopEngine(id);
     }
 
@@ -358,6 +361,13 @@ private:
     std::thread eventThread_;
     std::atomic<bool> stopThread_{false};
     std::mutex queueMutex_;
+
+    /**
+     * Held by the event thread while it works on an event or looks for timeouts, and by whoever
+     * replaces, restarts or stops engines: the event thread reads the players without a lock of
+     * their own, and found them gone when they were replaced under it.
+     */
+    std::mutex playersMutex_;
     std::condition_variable queueCondition_;
     std::queue<EngineEvent> eventQueue_;
 };
