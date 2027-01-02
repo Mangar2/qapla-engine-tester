@@ -31,6 +31,17 @@ TEST_CASE("Time Control Parsing", "[unit][time-control]") {
         REQUIRE(tc.toPgnTimeControlString() == "60.0+1.00");
     }
 
+    SECTION("No millisecond is lost when a time control is written") {
+        REQUIRE(TimeControl::parse("3+0.003").toPgnTimeControlString() == "3.0+0.003");
+        REQUIRE(TimeControl::parse("0.25+0.01").toPgnTimeControlString() == "0.250+0.01");
+        for (const uint64_t milliseconds : { 3U, 57U, 1001U, 1003U, 4567U }) {
+            const TimeSegment segment{ .movesToPlay = 0, .baseTimeMs = milliseconds, .incrementMs = milliseconds };
+            const auto read = TimeSegment::fromString(to_string(segment));
+            REQUIRE(read.baseTimeMs == milliseconds);
+            REQUIRE(read.incrementMs == milliseconds);
+        }
+    }
+
     SECTION("Time Control with Moves") {
         auto tc = TimeControl::parse("40/300");
         REQUIRE(tc.isValid());

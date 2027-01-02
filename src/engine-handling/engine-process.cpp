@@ -50,6 +50,7 @@
 #include <sys/prctl.h>
 #endif
 #ifdef __APPLE__
+#include <libproc.h>
 #include <mach/mach.h>
 #endif
 #endif
@@ -621,17 +622,11 @@ std::size_t EngineProcess::getMemoryUsage() const
     }
     return 0;
 #elif defined(__APPLE__)
-    std::string cmd = "ps -o rss= -p " + std::to_string(childPid_);
-    FILE* pipe = popen(cmd.c_str(), "r");
-    if (!pipe) return 0;
-    char buffer[128];
-    if (fgets(buffer, sizeof(buffer), pipe) != nullptr)
-    {
-        pclose(pipe);
-        return std::stoul(buffer) * 1024; // KB â†’ Bytes
-    }
-    pclose(pipe);
-    return 0;
+    // Asked of the kernel, not of a "ps" started for it: a GUI reads this for every engine in
+    // every frame, and a process started each time cost it about 20 ms per engine.
+    proc_taskinfo info{};
+    const int size = proc_pidinfo(childPid_, PROC_PIDTASKINFO, 0, &info, sizeof(info));
+    return size == static_cast<int>(sizeof(info)) ? static_cast<std::size_t>(info.pti_resident_size) : 0;
 #else
     std::ifstream statusFile("/proc/" + std::to_string(childPid_) + "/status");
     std::string line;

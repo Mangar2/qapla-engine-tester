@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Crash with a single engine on switched sides**: Its data went behind the end of a list. Only
   programs built on the tester, such as the chess GUI, could get there.
+- **Small increments survive being written**: A time control such as 3+0.003 was written as
+  3.0+0.00, into the PGN file and wherever an engine with a time control of its own is saved.
+- **Memory of an engine on macOS**: Reading it started a `ps` each time, which slowed down the
+  chess GUI while engines were shown.
 
 ## [0.7.0] - 2026-12-30
 

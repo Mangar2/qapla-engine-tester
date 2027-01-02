@@ -69,9 +69,9 @@ struct TimeSegment {
 /**
  * @brief Converts a TimeSegment to its string representation.
  * @param segment The TimeSegment to convert.
- * @param basePrecision Precision for base time.
- * @param incrementPrecision Precision for increment.
- * @return The string representation.
+ * @param basePrecision Decimals of the base time; all three if it has milliseconds beyond them.
+ * @param incrementPrecision Decimals of the increment; all three if it has milliseconds beyond them.
+ * @return The string representation. Reading it gives the same time again.
  */
 std::string to_string(TimeSegment segment, int basePrecision = 1, int incrementPrecision = 2);
 

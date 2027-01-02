@@ -28,6 +28,7 @@
 #include <iomanip>
 #include <format>
 #include <cctype>
+#include <cmath>
 
 namespace {
 
@@ -100,13 +101,26 @@ TimeSegment TimeSegment::fromString(std::string str) {
     }
 
     if (baseTime) {
-        segment.baseTimeMs = static_cast<uint64_t>(*baseTime * 1000.0);
+        segment.baseTimeMs = static_cast<uint64_t>(std::llround(*baseTime * 1000.0));
     }
     if (increment) {
-        segment.incrementMs = static_cast<uint64_t>(*increment * 1000.0);
+        segment.incrementMs = static_cast<uint64_t>(std::llround(*increment * 1000.0));
     }
 
     return segment;
+}
+
+namespace {
+    constexpr int ALL_DECIMALS = 3;
+
+    /** The decimals asked for, or all of them where these would lose milliseconds. */
+    int losslessPrecision(uint64_t milliseconds, int precision) {
+        uint64_t unit = 1;
+        for (int decimal = precision; decimal < ALL_DECIMALS; ++decimal) {
+            unit *= 10;
+        }
+        return milliseconds % unit == 0 ? precision : ALL_DECIMALS;
+    }
 }
 
 std::string to_string(TimeSegment segment, int basePrecision, int incrementPrecision) {
@@ -114,10 +128,10 @@ std::string to_string(TimeSegment segment, int basePrecision, int incrementPreci
     if (segment.movesToPlay > 0) {
         oss << segment.movesToPlay << "/";
     }
-    oss << std::fixed << std::setprecision(basePrecision)
+    oss << std::fixed << std::setprecision(losslessPrecision(segment.baseTimeMs, basePrecision))
         << static_cast<double>(segment.baseTimeMs) / 1000.0;
     if (segment.incrementMs > 0) {
-        oss << "+" << std::fixed << std::setprecision(incrementPrecision)
+        oss << "+" << std::fixed << std::setprecision(losslessPrecision(segment.incrementMs, incrementPrecision))
             << static_cast<double>(segment.incrementMs) / 1000.0;
     }
 	return oss.str();
